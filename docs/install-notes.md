@@ -1,3 +1,5 @@
+[Wiki](README.md) › Start here › Install notes
+
 # Install notes (raw material for the install page)
 
 Plain notes, not finished docs. Checked 2026-12-17 on macOS with the hosts
