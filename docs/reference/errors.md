@@ -52,9 +52,11 @@ question to put to the person. Three rules cover most codes:
 | `FileExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileNotFound` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `GroupHostUnknown` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `HandleAmbiguous` | [Do not trust it](#do-not-trust-it) |
 | `HandleNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `HandleUnverified` | [Do not trust it](#do-not-trust-it) |
+| `ImportTooLarge` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `InvalidAppName` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidCollection` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidIdentifier` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -72,15 +74,22 @@ question to put to the person. Three rules cover most codes:
 | `LexiconUnresolved` | [Not there](#not-there-an-answer-check-the-name) |
 | `ListTooLong` | [About a Space](#about-a-space) |
 | `LoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `LooksSecret` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `MemoryNotFound` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `MemoryTooLong` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `MessageTooLong` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `NoConversation` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NodeTooOld` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `NoLoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NoPds` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoServer` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoSuchApp` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `NoSuchLogEntry` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `NotAGroup` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NotALabeler` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NotAMember` | [About a Space](#about-a-space) |
 | `NotAWriter` | [About a Space](#about-a-space) |
+| `NotMemoryFile` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NotShared` | [About a Space](#about-a-space) |
 | `NotSignedIn` | [Needs the person](#needs-the-person) |
 | `NotSpaceOwner` | [About a Space](#about-a-space) |
@@ -328,6 +337,18 @@ A code such as EACCES is the operating system's. A code such as
 TypeError is a fault in this tool: stop, and report it with the command
 that caused it.
 From the other commands
+  MessageTooLong         "dm send": a direct message is at most 1000 characters
+                         (10000 bytes). Shorten it, and show the person the new
+                         text.
+  NoConversation         "dm send": the chat service opened no conversation to
+                         send to. Nothing was sent. Try again later.
+  NotAGroup              the account named as a group is not on a group host:
+                         its server does not say it hosts groups. Check the name
+                         with the person.
+  GroupHostUnknown       "group --group-host" names a host that does not say it
+                         hosts groups.
+  MessageTooLong         "group join --message" is over 2000 characters. Shorten
+                         it.
   NotALabeler            the account named as a moderation service (--labeler,
                          --to) runs none: its DID document has no
                          #atproto_labeler. Check the DID.
@@ -335,6 +356,15 @@ From the other commands
                          waiting for the person. Call atagent_login_wait.
   NoLoginPending         atagent mcp: no sign-in is waiting. Start one with
                          atagent_login.
+  LooksSecret            the text to remember looks like a password, code, key,
+                         token, card, bank or id number. Nothing was kept, with
+                         or without --confirm. Tell the person a password
+                         manager is the place for it.
+  MemoryNotFound         no memory item has that id: atagent memory list.
+  MemoryTooLong          the text to remember is too long. Keep the gist.
+  NotMemoryFile          "memory import" was given a file that is not a memory
+                         export.
+  ImportTooLarge         "memory import" takes up to 10000 items at a time.
   ConfirmNeeded          "atagent report" sends a report that other people read
                          and that cannot be withdrawn here. Read the reason and
                          text to the person; with their yes, pass --confirm.

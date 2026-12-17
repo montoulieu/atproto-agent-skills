@@ -291,6 +291,25 @@ export function permissionSetAllowsRpc(set, includeAud, { nsid, aud }) {
   return false
 }
 
+// A permission set an app publishes, granted by name:
+//   include:<set nsid>[?aud=<did>%23<service id>]
+// The person's server expands it at sign-in, so the grant may come back as
+// the set's own name or as the rpc: permissions inside it (rpcAllows reads
+// those). Which methods a set covers is in its published schema; the caller
+// knows that and asks here only whether the set was granted. A set whose
+// permissions take the audience from the grant (aud) counts only for that
+// service; one that names its own audience is asked for with no aud.
+export function includeAllows(granted, { set, aud }) {
+  for (const scope of String(granted ?? '').split(/\s+/)) {
+    const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope)
+    if (!match || match[1] !== set) continue
+    if (aud === undefined) return true
+    const auds = new URLSearchParams(match[2] ?? '').getAll('aud')
+    if (auds.length === 1 && (auds[0] === '*' || auds[0] === aud)) return true
+  }
+  return false
+}
+
 export function blobScopes(kinds = []) {
   return kinds.map((kind) => {
     if (!MIME.test(kind)) throw new AtagentError('Usage', `Not a kind of file: ${kind}`, '--blob takes a media type such as image/*, image/png or video/mp4.')
