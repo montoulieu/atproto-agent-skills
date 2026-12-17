@@ -9,12 +9,14 @@
   },
   "files": [
     "bin",
-    "src"
+    "src",
+    "dist"
   ],
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
+    "build": "node build.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
@@ -23,5 +25,8 @@
     "@atproto/lexicon": "0.7.24",
     "@atproto/oauth-client-node": "0.6.0",
     "@atproto/space": "0.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

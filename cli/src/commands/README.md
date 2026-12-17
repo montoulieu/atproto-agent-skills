@@ -16,3 +16,8 @@ Rules every command keeps, the same as the built-in ones:
 - A write goes through `ctx.withinBudget(session)` first, says who acts
   (`ctx.getSession` does), and is logged with `ctx.log`.
 - Every help line fits in 80 columns.
+
+Plugin installs run the bundle, `cli/dist/atagent.mjs`, not these files. After
+adding or changing a command, run `npm run build` in `cli/` and commit the
+bundle; the build picks up every file here by itself, and the tests fail
+until the bundle is current.

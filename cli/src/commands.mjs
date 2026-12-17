@@ -23,6 +23,7 @@
 import { readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { OPTIONS } from './options.mjs'
+import { BUNDLED_COMMANDS } from './bundled-commands.mjs'
 
 const HERE = new URL('./commands/', import.meta.url)
 const REQUIRED = ['name', 'group', 'summary', 'help', 'run']
@@ -33,7 +34,8 @@ export const BUILT_IN = [
   'create', 'put', 'delete', 'log', 'undo', 'app', 'uses', 'find', 'db', 'call', 'space', 'blob',
 ]
 
-export async function loadCommands(dir = HERE, builtInOptions = OPTIONS) {
+// The modules in a folder, as [file name, module] pairs, in file-name order.
+async function modulesIn(dir) {
   let files
   try {
     files = (await readdir(fileURLToPath(dir))).filter((f) => f.endsWith('.mjs')).sort()
@@ -41,11 +43,19 @@ export async function loadCommands(dir = HERE, builtInOptions = OPTIONS) {
     if (err.code === 'ENOENT') return []
     throw err
   }
+  const modules = []
+  for (const file of files) modules.push([file, await import(new URL(file, dir))])
+  return modules
+}
+
+// `from` is a folder of modules, or the modules themselves as [file name,
+// module] pairs, which is how the bundle passes them (src/bundled-commands.mjs).
+export async function loadCommands(from = BUNDLED_COMMANDS ?? HERE, builtInOptions = OPTIONS) {
+  const modules = Array.isArray(from) ? from : await modulesIn(from)
   const taken = new Set(BUILT_IN)
   const options = { ...builtInOptions }
   const loaded = []
-  for (const file of files) {
-    const { command } = await import(new URL(file, dir))
+  for (const [file, { command }] of modules) {
     if (!command) throw new Error(`${file} exports no "command".`)
     const missing = REQUIRED.filter((part) => command[part] === undefined)
     if (missing.length) throw new Error(`${file} is missing: ${missing.join(', ')}.`)

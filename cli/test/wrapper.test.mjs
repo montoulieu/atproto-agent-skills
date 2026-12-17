@@ -19,6 +19,19 @@ test('the plugin wrapper runs the tool', async (t) => {
   assert.match(stdout.trim(), /^\d+\.\d+\.\d+$/)
 })
 
+// A plugin install copies the repo and runs nothing: no npm install. The
+// wrapper then runs the bundle, which carries its dependencies inside it.
+test('the plugin wrapper runs the bundle, which needs no npm install', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'atagent-copied-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await cp(join(repo, 'bin'), join(dir, 'bin'), { recursive: true })
+  await cp(join(repo, 'cli', 'dist'), join(dir, 'cli', 'dist'), { recursive: true })
+  const { stdout } = await run(join(dir, 'bin', 'atagent'), ['--version'], { env: { ...process.env, ATAGENT_HOME: join(dir, 'state') } })
+  assert.match(stdout.trim(), /^\d+\.\d+\.\d+$/)
+})
+
+// Without the bundle (a checkout where it was deleted) the wrapper runs the
+// sources, which need their dependencies installed.
 test('without its dependencies the tool says how to install them, as one JSON line', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'atagent-bare-'))
   t.after(() => rm(dir, { recursive: true, force: true }))

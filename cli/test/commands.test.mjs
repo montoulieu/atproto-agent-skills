@@ -52,6 +52,16 @@ test('loadCommands loads every module in the folder, by name', async () => {
   assert.deepEqual(commands.map((c) => c.name), ['echo'])
 })
 
+// A bundle has no folder to read, so the build hands loadCommands the modules
+// themselves, as [file name, module] pairs (build.mjs, src/bundled-commands.mjs).
+test('loadCommands takes the modules as a list too, and checks them the same way', async () => {
+  const dir = await folder({ 'echo.mjs': ECHO })
+  const list = [['echo.mjs', await import(new URL('echo.mjs', dir))]]
+  assert.deepEqual((await loadCommands(list)).map((c) => c.name), ['echo'])
+  await assert.rejects(loadCommands([['bare.mjs', {}]]), /bare\.mjs exports no "command"/)
+  await assert.rejects(loadCommands([...list, ...list]), /"echo" is already a command/)
+})
+
 test('a module that is missing a part is refused when loaded, naming the part', async () => {
   const dir = await folder({ 'bad.mjs': `export const command = { name: 'bad', group: 'X', summary: { usage: 'atagent bad', text: 'x' }, help: 'x' }` })
   await assert.rejects(loadCommands(dir), /bad\.mjs.*run/)
