@@ -1,7 +1,8 @@
 # atproto agent skills
 
 This extension includes the skills listed by `atagent skills list`.
-Start with the routing table in `atproto-start`.
+Start with the routing table in `atproto-start`. For an optional tour use
+`atproto-onboarding`. Skip the tour for a specific request.
 
 - Before any atproto task (a handle, a DID, an at:// address, a Bluesky
   account, a Lexicon, records, Spaces), read the `atproto-start` skill.

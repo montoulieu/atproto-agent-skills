@@ -35,6 +35,15 @@ acting on someone's account as their agent.
 **Errors:** `NotInstalled`. **Hands off to** every other skill through its
 table, to `atagent help <command>`, and to `atagent help limits`.
 
+## atproto-onboarding
+
+[skills/atproto-onboarding/SKILL.md](../../skills/atproto-onboarding/SKILL.md)
+
+Use the [optional tour](../../ONBOARDING.md) when someone wants an
+overview or help picking a first task. Ask one question in chat and
+wait. A specific request goes directly to the matching skill. The
+welcome runs no commands and saves no state.
+
 ## atproto-session
 
 [skills/atproto-session/SKILL.md](../../skills/atproto-session/SKILL.md)

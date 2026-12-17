@@ -2,7 +2,7 @@
   "name": "atproto-agent-skills",
   "displayName": "atproto agent skills",
   "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT OR Apache-2.0",
   "keywords": [
     "atproto",

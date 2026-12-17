@@ -9,6 +9,10 @@ changing this repo.
 
 ### Start from a repository link
 
+If someone shares the repo to get oriented or asks for a tour, read
+[ONBOARDING.md](ONBOARDING.md). Begin in chat without setup or tool calls.
+Skip the tour for direct tasks, setup checks and routine session starts.
+
 When asked to use this project, read [atproto-start](skills/atproto-start/SKILL.md)
 and choose the skill for the task. If the host has the MCP tools, start with
 `atagent_help` and use the registered tools. A host may prefix their names.
@@ -166,6 +170,9 @@ Existing skills are trial-tested. Change one only with a trial behind the
 change.
 
 ### Docs
+
+Edit `ONBOARDING.md` for the conversational tour. Run `npm run docs` in
+`cli/` to regenerate `skills/atproto-onboarding/SKILL.md` for plugin hosts.
 
 Every wiki page starts with a breadcrumb line, such as
 `[Wiki](../README.md) › Concepts › Public records`, and ends with `Next:` and

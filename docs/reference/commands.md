@@ -43,7 +43,7 @@ Every command, with the help page the tool prints for it. The tool's own `atagen
 `atagent help`
 
 ```text
-atagent 0.2.0: act on atproto from the command line.
+atagent 0.2.1: act on atproto from the command line.
 
 Results are JSON on stdout. Errors are one JSON line on stderr:
 { "error": CODE, "message": ..., "hint": what to do next }.

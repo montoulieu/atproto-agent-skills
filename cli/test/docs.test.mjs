@@ -15,7 +15,7 @@ function markdownUnder(dir) {
   })
 }
 
-const PAGES = ['README.md', 'AGENTS.md', ...markdownUnder('docs')].filter((p) => existsSync(join(ROOT, p)))
+const PAGES = ['README.md', 'AGENTS.md', 'ONBOARDING.md', ...markdownUnder('docs')].filter((p) => existsSync(join(ROOT, p)))
 
 // The text outside fenced code blocks, where links and headings count.
 function prose(text) {
@@ -115,4 +115,20 @@ test('each shipped skill can be found from the README, routing table and referen
 
 test('wiki navigation points to finished guides for shipped commands', () => {
   for (const page of PAGES) assert.doesNotMatch(read(page), /Coming in this release|\*Coming\.\*/i, page)
+})
+
+test('the shareable tour and the standalone plugin skill give the same guidance', () => {
+  const guide = read('ONBOARDING.md')
+  const skill = read('skills/atproto-onboarding/SKILL.md')
+  assert.match(skill, /^---\nname: atproto-onboarding\ndescription: Use when /)
+  assert.equal(skill.slice(skill.indexOf('\n---\n') + 5).trim(), guide.trim())
+  assert.ok(guide.includes('**REQUIRED BACKGROUND:** atproto-start.'))
+  for (const name of ['identity', 'session', 'spaces', 'memory', 'app-design']) {
+    assert.ok(guide.includes('atproto-' + name), name)
+  }
+  for (const file of ['README.md', 'AGENTS.md', 'docs/for-agents.md', 'docs/README.md']) {
+    assert.ok(read(file).includes('ONBOARDING.md'), file)
+  }
+  assert.ok(read('GEMINI.md').includes('atproto-onboarding'))
+  assert.ok(JSON.parse(read('package.json')).files.includes('ONBOARDING.md'))
 })

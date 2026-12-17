@@ -1,6 +1,18 @@
 [Wiki](README.md) › Start here › Host checks
 
-# Host checks for 0.2.0
+# Host checks
+
+## Version 0.2.1 and optional onboarding
+
+In a clean checkout, OpenCode registered all 22 skills and returned the
+guide text for `atproto-onboarding`. Codex CLI cached 22 skills. Claude
+Code installed the plugin and connected to MCP. Gemini and Antigravity
+passed validation, and the packed plugin included both the guide and skill.
+Cursor and the portable manifests passed schema checks. See the
+[conversation trials](development/trials.md#optional-onboarding) for how
+agents handled the tour. Live conversations in each editor remain untested.
+
+## Version 0.2.0
 
 These checks used a clean copy on macOS and temporary configuration
 directories. The CLI ran from the bundled file without node_modules.

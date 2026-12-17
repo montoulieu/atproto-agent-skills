@@ -3,7 +3,7 @@
 # Open decisions
 
 This register keeps decision numbers stable for links. Resolved items
-record the behavior in 0.2.0.
+record the behavior in 0.2.1.
 
 1. **Distribution.** The GitHub repository ships a bundled CLI and host
    manifests. Standalone npm and Homebrew distribution remain open.

@@ -2,6 +2,9 @@
 
 # Getting started
 
+Want help choosing a first task? Share [ONBOARDING.md](../ONBOARDING.md)
+with your agent or ask the installed plugin to show you around.
+
 This page installs `atagent` and walks you through a first look-up, a
 sign-in, a public write and its undo, a private Space and a local database.
 Each step says what you will see.
@@ -16,7 +19,7 @@ handles, DIDs, records, collections and Lexicons in one page.
 
 ## Install
 
-From the repository root, check the bundled tool. It prints `0.2.0`.
+From the repository root, check the bundled tool. It prints `0.2.1`.
 
 ```bash
 node cli/dist/atagent.mjs --version

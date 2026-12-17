@@ -2,6 +2,11 @@
 
 # MCP server mode
 
+Ask “What can I do with atproto?” for an optional tour. The server
+includes brief guidance in its instructions for clients without skills.
+You can also share [ONBOARDING.md](../ONBOARDING.md) directly. The
+welcome needs no tool calls.
+
 The plugin starts the local server over standard input and output. For
 manual setup, replace the absolute path below and ensure the host can find
 Node 24 or newer. Use the host’s own server settings if its JSON wrapper

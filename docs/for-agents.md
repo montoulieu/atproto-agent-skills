@@ -6,6 +6,10 @@ How an AI agent should approach an atproto task with `atagent`: setting up,
 reading the output, the order of work, which skill and commands fit each
 task, what to report, and which decisions are the person's.
 
+For an introduction, read [ONBOARDING.md](../ONBOARDING.md) and ask one
+question in chat. Wait for the answer before setting anything up. Skip
+the introduction for specific tasks and setup checks.
+
 ## Set up
 
 Check that the tool runs:

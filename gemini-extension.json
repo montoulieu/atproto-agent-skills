@@ -1,6 +1,6 @@
 {
   "name": "atproto-agent-skills",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {

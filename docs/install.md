@@ -6,17 +6,19 @@ Install Node 24 or newer where the host runs its tools. The plugin contains
 a bundled CLI, a local MCP server and the [skills](reference/skills.md).
 Choose one installation method to avoid duplicate tools.
 
+The [optional tour](../ONBOARDING.md) works in chat from the guide alone.
+Once installed, ask “What can I do with atproto?” to try it in your host.
+
 ## Get a clean copy
 
 ```bash
-git clone --branch v0.2.0 https://github.com/montoulieu/atproto-agent-skills.git
+git clone --branch v0.2.1 https://github.com/montoulieu/atproto-agent-skills.git
 cd atproto-agent-skills
 node cli/dist/atagent.mjs --version
 node cli/dist/atagent.mjs skills list
 ```
 
-Expect
-`0.2.0` and 21 skills for this release. Leave out development dependencies
+Expect `0.2.1` and 22 skills for this release. Leave out development dependencies
 and local test state when copying a checkout into a plugin cache.
 
 ## OpenCode
@@ -32,7 +34,7 @@ For use in other projects, choose **one** of these options.
 - Install the tagged version globally using OpenCode's GitHub support.
 
   ```bash
-  opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.0'
+  opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.1'
   ```
 
 - Or add an absolute path to the checkout directory to the existing

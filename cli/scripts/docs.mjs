@@ -1,3 +1,5 @@
+// The optional tour is authored in ONBOARDING.md. Package the same text
+// with its own front matter for hosts that copy only skill directories.
 // Writes the generated reference pages of the wiki from the tool's own help:
 //
 //   docs/reference/commands.md   "atagent help" and "atagent help <command>"
@@ -8,7 +10,7 @@
 // Run it after changing any help text:  cd cli && npm run docs
 // test/docs.test.mjs fails when the pages are out of date.
 
-import { writeFile, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { run } from '../src/main.mjs'
@@ -169,6 +171,18 @@ function limitsPage(text) {
   )
 }
 
+async function onboardingSkill() {
+  const guide = await readFile(join(ROOT, 'ONBOARDING.md'), 'utf8')
+  return [
+    '---',
+    'name: atproto-onboarding',
+    'description: Use when someone asks for an optional tour of the atproto plugin, asks what it can do, or wants help choosing a first task. Skip for specific requests, installation checks and ordinary session starts.',
+    '---',
+    '',
+    guide,
+  ].join('\n')
+}
+
 // Every generated file, by path from the repo root, with its content.
 export async function buildDocs() {
   const commands = await loadCommands()
@@ -185,6 +199,7 @@ export async function buildDocs() {
     others.push([t, await help(t, commands)])
   }
   return {
+    'skills/atproto-onboarding/SKILL.md': await onboardingSkill(),
     'docs/reference/commands.md': await commandsPage(commands, pages, others),
     'docs/reference/errors.md': errorsPage(await help('errors', commands)),
     'docs/reference/limits.md': limitsPage(await help('limits', commands)),

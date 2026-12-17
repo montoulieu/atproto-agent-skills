@@ -737,3 +737,19 @@ test('in the real process, a stray write to stdout by anything else goes to stde
   assert.match(server.stderr(), /a library talking on stdout/)
   assert.match(server.stderr(), /more of the same/)
 })
+
+test('MCP-only clients get optional tour guidance without running a command', async () => {
+  const { runner, calls } = fakeRunner()
+  const client = connect({ runner })
+  try {
+    for (const reply of [await handshake(client), await client.request('server/discover', { _meta: META })]) {
+      const { instructions } = reply.result
+      assert.match(instructions, /atproto-onboarding/)
+      assert.match(instructions, /skip/i)
+      assert.match(instructions, /without signing in/i)
+    }
+    assert.deepEqual(calls, [])
+  } finally {
+    await client.close()
+  }
+})

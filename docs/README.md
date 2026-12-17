@@ -12,6 +12,7 @@ An agent? Start with [AGENTS.md](../AGENTS.md), then [For agents](for-agents.md)
 
 | Page | What it answers |
 | --- | --- |
+| [Optional tour](../ONBOARDING.md) | How can an agent help me choose a first task in chat? |
 | [Getting started](getting-started.md) | How do I install the tool, look someone up, sign in, write and undo a record, make a Space and a local database? |
 | [For agents](for-agents.md) | How should an agent approach an atproto task, and which skill and commands fit it? |
 | [Install for your agent host](install.md) | How do I set it up in Claude Code, Codex, Cursor, VS Code, Gemini CLI or an MCP client? |

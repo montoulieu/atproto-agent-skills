@@ -12,6 +12,13 @@ calls to an app's own API and a local database. Use it for atproto work in place
 passwords or other clients: it enforces the rules below and keeps a log of
 what you wrote.
 
+## Optional introduction
+
+For “show me around” or “what can this plugin do?”, follow
+`atproto-onboarding` in chat before setup. The tour needs no tools.
+Skip it for a concrete task or a setup check. Never greet on install or
+session start. If the person skips, follow their next request directly.
+
 ## Set up
 
 ```bash
@@ -60,6 +67,7 @@ before first use of a command.
 
 | The task | Skill |
 | --- | --- |
+| Give an optional tour or help choose a first task | atproto-onboarding |
 | Who is this account; is it an agent, and whose | atproto-identity |
 | Read an account's public data or a record type's schema | atproto-lookup |
 | Is there already an app or record type for this; an id from an app's catalogue | atproto-apps |

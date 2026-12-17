@@ -187,6 +187,21 @@ and a reading app. One had no repo context. The other read only
 
 This was a planning exercise. It did not deploy or modify a reading app.
 
+## Optional onboarding
+
+Two fresh agents read `atproto-start`. The second also read the new
+`atproto-onboarding` skill. They planned replies without running commands.
+
+| Request | Before | With the tour |
+| --- | --- | --- |
+| What can I do with the plugin? | Suggested a public lookup | Offered a choice of tasks, free text and a way to skip |
+| Can we start by connecting my account? | Asked for a handle | Asked what the account was needed for before choosing permissions |
+| Skip the tour and look up who hosts atproto.com | Planned a public lookup | Still went straight to a public lookup without sign-in |
+
+A third agent read only `ONBOARDING.md`. It explained atproto, stopped on
+“not now,” disclosed that it could not run a lookup in a chat-only host,
+and asked about the audience before discussing a private list.
+
 ---
 
 Next: [Roadmap](roadmap.md)

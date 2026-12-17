@@ -1,13 +1,21 @@
 # atproto-agent-skills
 
-Use **atagent 0.2.0** to work across AT Protocol apps. The CLI and its local
-MCP server share sign-ins, permission checks and a write log. The 21 skills
+Use **atagent 0.2.1** to work across AT Protocol apps. The CLI and its local
+MCP server share sign-ins, permission checks and a write log. The 22 skills
 cover everyday account tasks and building apps on the same data.
 
 ## Point an agent here
 
-Give a coding agent with a shell this prompt, replacing the last sentence
-with your task.
+For a quick tour, share this prompt with an agent that can read the repo.
+
+> Read https://github.com/montoulieu/atproto-agent-skills and follow
+> ONBOARDING.md. Show me around and help me pick a first task.
+
+You can also share [ONBOARDING.md](ONBOARDING.md) directly or ask an
+installed plugin “What can I do with atproto?” The tour works in chat.
+It needs no sign-in, saves no progress and stops when you say “skip.”
+
+Already know what you want? Give your agent the task directly.
 
 > Use https://github.com/montoulieu/atproto-agent-skills. Read AGENTS.md
 > and follow atproto-start. Use the bundled CLI or the installed MCP tools.
@@ -47,6 +55,7 @@ the acting account and audience before writing.
 | Skill | Use it for |
 | --- | --- |
 | [atproto-start](skills/atproto-start/SKILL.md) | the rules for acting on atproto, setting up `atagent`, and which skill to read next |
+| [atproto-onboarding](skills/atproto-onboarding/SKILL.md) | an optional conversation to choose a first task |
 | [atproto-session](skills/atproto-session/SKILL.md) | signing in with the least permission, checking who is signed in, signing out |
 | [atproto-identity](skills/atproto-identity/SKILL.md) | who an account is, whether it is an agent and whose, linking an agent to its owner |
 | [atproto-lookup](skills/atproto-lookup/SKILL.md) | reading public data: accounts, collections, records, schemas |
@@ -72,7 +81,8 @@ the acting account and audience before writing.
 
 The [wiki home](docs/README.md) has one line per page.
 
-- **Start here**: [Getting started](docs/getting-started.md) ·
+- **Start here**: [Optional tour](ONBOARDING.md) ·
+  [Getting started](docs/getting-started.md) ·
   [For agents](docs/for-agents.md) ·
   [Install for your agent host](docs/install.md) ·
   [Host checks](docs/install-notes.md) ·

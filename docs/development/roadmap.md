@@ -2,7 +2,7 @@
 
 # Roadmap
 
-See [Coverage](coverage.md) for what ships in 0.2.0. These are remaining
+See [Coverage](coverage.md) for what ships in 0.2.1. These are remaining
 questions and candidates for future work.
 
 ## Building apps
