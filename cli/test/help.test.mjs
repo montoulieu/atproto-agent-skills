@@ -72,6 +72,13 @@ test('the Spaces page says a record there is undone like any other, and only cha
   assert.match(COMMANDS.space, /date -u/)
 })
 
+test('the help says that undo, Space changes and raw calls count toward the write budget', () => {
+  assert.match(TOPICS.errors, /WriteBudget[\s\S]{0,200}undo/)
+  assert.match(COMMANDS.space, /counts\s+toward 100 changes in ten minutes \(WriteBudget\)/)
+  assert.match(COMMANDS.call, /WriteBudget/)
+  assert.match(COMMANDS.undo, /--bulk/)
+})
+
 test('help errors explains every error code the tool can raise', () => {
   const listed = new Set(listedCodes())
   assert.deepEqual(raisedCodes().filter((code) => !listed.has(code)), [])

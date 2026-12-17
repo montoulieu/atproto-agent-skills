@@ -433,13 +433,14 @@ Records in a Space are logged the same way, with their at:space/ address. A
 change to a Space itself has op "space" and an action: create, add, remove,
 policy or delete.`,
 
-  undo: `atagent undo <log-id> [--public] [--dry-run]
+  undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
 changed after the logged write, so it never overwrites someone else's edit.
 Undoing a write to a public record needs --public; a record in a Space does
-not.
+not. An undo is a write too: it is logged, and it counts toward 100 changes
+in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
 
@@ -472,6 +473,9 @@ Addresses take DIDs, never handles (atagent whois <handle>).
                               [--show-members | --hide-members]
                               [--anyone-can-read --public | --members-only]
   atagent space delete <space> --confirm
+Each change (create, add, remove, policy, delete) is logged and counts
+toward 100 changes in ten minutes (WriteBudget). --bulk goes on past that,
+only when the person wants that many.
 
 Records in a Space use the ordinary commands:
   atagent create <collection> <file|-> --space <space>
@@ -585,6 +589,10 @@ Errors
   OutcomeUnknown       the connection failed during a change to the Space.
                        It is in the log as unknown. "space show" before
                        trying again.
+  WriteBudget          100 changes in ten minutes; each create, add,
+                       remove, policy and delete counts. Nothing was sent.
+                       Stop and tell the person; --bulk only if they want
+                       the rest done.
   SpaceDataUnverified  a server returned records that do not match their
                        author's key. Do not use them.
   NotAWriter           the Space does not count any record of that account.
@@ -761,7 +769,7 @@ Errors
 A raw "atagent call" cannot upload a file (UseGuardedWrite).`,
 
   call: `atagent call query|procedure <nsid> [key=value ...] [key:=json ...]
-         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm]
+         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm] [--bulk]
 
 A raw XRPC call, for methods no other command covers. key=value sends a
 string; key:=json sends any JSON value.
@@ -771,7 +779,10 @@ string; key:=json sends any JSON value.
   procedure    a change. It needs --confirm, because this tool cannot check
                it or undo it. It is logged with the fields that were sent;
                if no answer comes back it is logged as unknown
-               (OutcomeUnknown), because it may have happened.
+               (OutcomeUnknown), because it may have happened. It counts
+               toward 100 changes in ten minutes (WriteBudget): the
+               account's own, or with --host, all calls made with no
+               account. --bulk goes on past it, only if the person wants.
 An answer that is not JSON (an image, a file) is not printed: the result
 says its type and size. To save a published file: atagent blob get.
   --proxy      ask the account's server to forward the call to a service
@@ -891,8 +902,10 @@ Needs the person
                          the hint to find out, or tell the person it may be
                          readable by anyone; with their yes, add --public.
   WriteBudget            this account made 100 changes through atagent in
-                         ten minutes. Stop and tell the person what was
-                         written. --bulk only if they want the rest done.
+                         ten minutes. Every change counts: writes, undo,
+                         uploads, raw calls and changes to a Space. Stop
+                         and tell the person what was written. --bulk only
+                         if they want the rest done.
   ConfirmNeeded          the step deletes, takes access away, or cannot be
                          checked or undone. Make sure the person wants it,
                          then pass --confirm.

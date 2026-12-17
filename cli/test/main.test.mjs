@@ -766,6 +766,58 @@ test('a run of writes far longer than one job stops until the person says to go 
   assert.equal(allowed.code, 0, allowed.stderr)
 })
 
+// A state folder where `as` has made `made` changes in the ten minutes before
+// the clock these tests run at.
+async function spentBudget(as, made = 100) {
+  const home = join(await mkdtemp(join(tmpdir(), 'atagent-budget-')), 'state')
+  const store = await openStore(home)
+  for (let i = 0; i < made; i++) appendEntry(store, { op: 'create', as, uri: `at://${ALICE}/${NOTE}/k${i}`, cid: 'c', prev: null }, new Date('2026-12-16T10:00:00.000Z'))
+  store.close()
+  return home
+}
+
+test('undo stops at the write budget and reverses nothing', async () => {
+  const session = fakeSession()
+  const home = await spentBudget(ALICE, 99)
+  const made = await atagent(['create', NOTE, await recordFile({ text: 'x' }), '--public'], { session, home })
+  assert.equal(made.code, 0, made.stderr)
+  const sent = session.calls.filter((c) => c.kind === 'procedure').length
+  const stopped = await atagent(['undo', made.json.logId, '--public'], { session, home })
+  assert.equal(stopped.code, 1, stopped.stderr)
+  assert.equal(stopped.error.error, 'WriteBudget')
+  assert.match(stopped.error.hint, /--bulk/)
+  assert.equal(session.calls.filter((c) => c.kind === 'procedure').length, sent)
+  assert.equal(session.db.size, 1)
+  const rehearsal = await atagent(['undo', made.json.logId, '--public', '--dry-run'], { session, home })
+  assert.equal(rehearsal.code, 0, rehearsal.stderr)
+  const allowed = await atagent(['undo', made.json.logId, '--public', '--bulk'], { session, home })
+  assert.equal(allowed.code, 0, allowed.stderr)
+  assert.equal(session.db.size, 0)
+})
+
+test('an undo counts toward the write budget', async () => {
+  const session = fakeSession()
+  const home = await spentBudget(ALICE, 98)
+  const made = await atagent(['create', NOTE, await recordFile({ text: 'x' }), '--public'], { session, home })
+  const undone = await atagent(['undo', made.json.logId, '--public'], { session, home })
+  assert.equal(undone.code, 0, undone.stderr)
+  const next = await atagent(['create', NOTE, await recordFile({ text: 'y' }), '--public'], { session, home })
+  assert.equal(next.error.error, 'WriteBudget')
+})
+
+test('a raw call to a named server stops at the write budget too', async () => {
+  const net = world({ 'https://svc.test/xrpc/app.example.ping': { pong: true } })
+  const home = await spentBudget(null)
+  const args = ['call', 'procedure', 'app.example.ping', '--host', 'https://svc.test', '--confirm']
+  const stopped = await atagent(args, { net, home })
+  assert.equal(stopped.code, 1, stopped.stderr)
+  assert.equal(stopped.error.error, 'WriteBudget')
+  assert.match(stopped.error.message, /--host/)
+  assert.equal(net.requests.filter((r) => r.url.startsWith('https://svc.test')).length, 0)
+  const allowed = await atagent([...args, '--bulk'], { net, home })
+  assert.equal(allowed.code, 0, allowed.stderr)
+})
+
 test('a raw call that answers with something other than JSON says what came back', async () => {
   const session = fakeSession()
   session.call = async () => ({ notJson: true, contentType: 'image/png', bytes: 2048 })

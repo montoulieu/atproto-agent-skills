@@ -262,13 +262,16 @@ export async function run(argv, io = {}) {
 
   // A loop that will not stop looks like this from the outside: write after
   // write. Past what one job usually takes, the person has to say go on.
+  // Every command that changes something goes through here first; a raw call
+  // to a named server is made by no account, and those count together.
   const withinBudget = async (session) => {
     if (flags.bulk || flags['dry-run']) return
-    const made = countSince(await getStore(), session.did, new Date((io.now?.() ?? new Date()).getTime() - WRITE_WINDOW_MS))
+    const made = countSince(await getStore(), session.did ?? '', new Date((io.now?.() ?? new Date()).getTime() - WRITE_WINDOW_MS))
     if (made < WRITE_BUDGET) return
+    const by = session.did ? 'This account has' : 'Raw calls with --host, made by no account, have'
     throw new AtagentError(
       'WriteBudget',
-      `This account has made ${made} changes through atagent in the last ${WRITE_WINDOW_MS / 60_000} minutes, more than one job usually takes.`,
+      `${by} made ${made} changes through atagent in the last ${WRITE_WINDOW_MS / 60_000} minutes, more than one job usually takes.`,
       'Nothing was sent. Stop and tell the person what has been written (atagent log --since 10m). If they want the rest done, add --bulk.',
     )
   }
@@ -581,7 +584,9 @@ export async function run(argv, io = {}) {
         if (!entry) throw new AtagentError('NoSuchLogEntry', `There is no log entry ${args[0]}.`, 'List them: atagent log')
         if (entry.op === 'call') throw new AtagentError('CannotUndo', 'A raw call cannot be undone by this tool.')
         if (entry.op === 'space') throw new AtagentError('CannotUndo', 'A change to a Space is not undone automatically, because it changes who can read what.', spaceUndoHint(entry))
-        const deps = await writeDeps(await getSession(flags.as ?? entry.as), [])
+        const session = await getSession(flags.as ?? entry.as)
+        await withinBudget(session)
+        const deps = await writeDeps(session, [])
         print(await undoEntry({ entry, ackPublic: flags.public, dryRun: flags['dry-run'] }, deps))
         return 0
       }
@@ -618,6 +623,7 @@ export async function run(argv, io = {}) {
           if (kind === 'query') {
             print(shown(await xrpcQuery(flags.host, nsid, fields, net)))
           } else {
+            await withinBudget({ did: null })
             const result = await logged(null, { host: flags.host }, async () => {
               const res = await net.fetch(xrpcUrl(flags.host, nsid), {
                 method: 'POST',
@@ -653,6 +659,12 @@ export async function run(argv, io = {}) {
           if (!target || !isSpaceUri(target)) throw new UsageError(`${SPACE_USAGE}\nA Space address looks like at:space/<owner DID>/<type>/<key>.`)
           return parseSpaceUri(target).space
         }
+        // Every change to a Space counts against the write budget.
+        const changer = async () => {
+          const session = await getSession(flags.as)
+          await withinBudget(session)
+          return session
+        }
         switch (sub) {
           case 'ls':
             print(await spaces.listSpaces({ session: await spaceSession() }))
@@ -665,7 +677,7 @@ export async function run(argv, io = {}) {
           case 'create': {
             if (!isNsid(target) || (flags.members && flags.personal)) throw new UsageError(SPACE_USAGE)
             const kind = flags.members ? 'members' : 'personal'
-            print(await spaces.createSpace({ type: target, key: flags.key, kind, hideMembers: flags['hide-members'], anyoneCanRead: flags['anyone-can-read'], ackPublic: flags.public, session: await getSession(flags.as), log }))
+            print(await spaces.createSpace({ type: target, key: flags.key, kind, hideMembers: flags['hide-members'], anyoneCanRead: flags['anyone-can-read'], ackPublic: flags.public, session: await changer(), log }))
             return 0
           }
           case 'add':
@@ -673,7 +685,7 @@ export async function run(argv, io = {}) {
             const space = needSpace()
             if (!who) throw new UsageError(SPACE_USAGE)
             const member = await didOf(who)
-            const session = await getSession(flags.as)
+            const session = await changer()
             if (sub === 'remove') {
               print(await spaces.removeMember({ space, member: member.did, confirm: flags.confirm, session, log }))
               return 0
@@ -699,7 +711,7 @@ export async function run(argv, io = {}) {
                 anyoneCanRead,
                 ackPublic: flags.public,
                 confirm: flags.confirm,
-                session: await getSession(flags.as),
+                session: await changer(),
                 log,
               }),
             )
@@ -707,7 +719,7 @@ export async function run(argv, io = {}) {
           }
           case 'delete': {
             const space = needSpace()
-            print(await spaces.deleteSpace({ space, confirm: flags.confirm, session: await getSession(flags.as), log }))
+            print(await spaces.deleteSpace({ space, confirm: flags.confirm, session: await changer(), log }))
             return 0
           }
           default:
