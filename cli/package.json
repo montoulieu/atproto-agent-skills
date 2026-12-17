@@ -2,6 +2,7 @@
   "name": "atagent",
   "version": "0.1.0",
   "description": "atagent: the command-line tool an agent uses to act on atproto.",
+  "license": "MIT OR Apache-2.0",
   "private": true,
   "type": "module",
   "bin": {
