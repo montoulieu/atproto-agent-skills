@@ -488,8 +488,14 @@ test('spaceAccess tells the owner whether anyone may read the Space', async () =
 
 test('spaceAccess tells a member only what the owner publishes, and says "unknown" otherwise', async () => {
   const w = await world()
-  assert.equal((await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readOwn }), net: w.net })).open, 'unknown')
-  assert.equal((await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readAll }), net: w.net })).open, 'unknown')
+  assert.deepEqual(await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readOwn }), net: w.net }), { open: 'unknown', why: 'no-read-permission' })
+  assert.deepEqual(await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readAll }), net: w.net }), { open: 'unknown', why: 'not-published' })
+  const failing = async () => ({
+    repo: async () => {
+      throw new TypeError('fetch failed')
+    },
+  })
+  assert.deepEqual(await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readAll }), net: w.net, open: failing }), { open: 'unknown', why: 'unreachable', detail: 'fetch failed' })
   w.put(SPACE, ALICE, 'com.atproto.space.policy', 'self', { policy: OPEN_POLICY })
   assert.equal((await spaceAccess({ space: SPACE, session: w.session(BOB, { scope: readAll }), net: w.net })).open, true)
 })
@@ -529,7 +535,8 @@ test('setSpacePolicy closes an open Space again, and can show or hide the member
   assert.deepEqual(policy.allowedApps, OPEN_POLICY.allowedApps)
   await setSpacePolicy({ space: SPACE, kind: 'members', hideMembers: true, session, log: logTo([]) })
   assert.equal(w.spaces.get(SPACE).policy.publishMembers, false)
-  assert.equal(w.spaces.get(SPACE).policy.publishPolicy, false)
+  // Members still need to see whether the Space is open to anyone.
+  assert.equal(w.spaces.get(SPACE).policy.publishPolicy, true)
 })
 
 test('createSpace can make a Space anyone may read, with the same acknowledgement', async () => {

@@ -28,7 +28,10 @@ async function tmpFile(name, value) {
 
 async function world() {
   const w = await spaceWorld({ [ALICE]: 'https://one.test', [BOB]: 'https://two.test' }, { 'alice.test': ALICE, 'bob.test': BOB })
-  w.addSpace(SPACE, { policy: { $type: 'com.atproto.memberspace.policy' }, members: { [BOB]: { read: true, write: true } } })
+  const policy = { $type: 'com.atproto.memberspace.policy', publishPolicy: true, publishMembers: true }
+  w.addSpace(SPACE, { policy, members: { [BOB]: { read: true, write: true } } })
+  // The owner publishes the policy, so members can see the Space is not open.
+  w.put(SPACE, ALICE, 'com.atproto.space.policy', 'self', { policy })
   w.put(SPACE, ALICE, ITEM, '3kaaa', { $type: ITEM, ...item('oat milk') })
   w.put(SPACE, BOB, ITEM, '3kbbb', { $type: ITEM, ...item('coffee') })
   return w
@@ -202,7 +205,7 @@ test('space create makes a personal Space unless told to give it members', async
   const shared = await atagent(['space', 'create', TYPE, '--key', 'trip', '--members'], { w, session })
   assert.deepEqual(w.spaces.get(shared.json.space).policy, { $type: 'com.atproto.memberspace.policy', publishPolicy: true, publishMembers: true })
   const hidden = await atagent(['space', 'create', TYPE, '--key', 'surprise', '--members', '--hide-members'], { w, session })
-  assert.deepEqual(w.spaces.get(hidden.json.space).policy, { $type: 'com.atproto.memberspace.policy' })
+  assert.deepEqual(w.spaces.get(hidden.json.space).policy, { $type: 'com.atproto.memberspace.policy', publishPolicy: true, publishMembers: false })
 
   assert.equal((await atagent(['space', 'create'], { w, session })).code, 2)
   assert.equal((await atagent(['space', 'create', TYPE, '--members', '--personal'], { w, session })).code, 2)

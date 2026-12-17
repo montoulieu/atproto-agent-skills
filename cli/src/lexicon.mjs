@@ -18,6 +18,15 @@ const SCHEMA_HINT =
 
 const SCHEMA_COLLECTION = 'com.atproto.lexicon.schema'
 
+// DNS answers that mean "there is no such record". Anything else (a timeout,
+// a server failure, a refused connection) means nobody knows.
+const DNS_ABSENT = new Set(['ENOTFOUND', 'ENODATA', 'NXDOMAIN', 'ENONAME'])
+const LOOKUP_HINT = 'Nothing was decided. Try again in a moment.'
+const lookupFailed = (nsid, what, err) =>
+  new AtagentError('LexiconLookupFailed', `Could not look up the Lexicon for ${nsid}: ${what} (${err?.code ?? err?.message ?? 'no answer'}).`, LOOKUP_HINT)
+// "Not published" is the only failure a local schema file may fill in for.
+export const isNotPublished = (err) => err instanceof AtagentError && err.code === 'LexiconNotFound'
+
 export function nsidAuthorityDomain(nsid) {
   return nsid.split('.').slice(0, -1).reverse().join('.')
 }
@@ -31,7 +40,8 @@ export async function resolveLexicon(nsid, net) {
     let records = []
     try {
       records = (await net.resolveTxt(name)).map((chunks) => chunks.join(''))
-    } catch {
+    } catch (err) {
+      if (!DNS_ABSENT.has(err?.code)) throw lookupFailed(nsid, `the DNS lookup of ${name} failed`, err)
       records = []
     }
     const dids = [...new Set(records.filter((r) => r.startsWith('did=')).map((r) => r.slice(4).trim()))]
@@ -41,7 +51,16 @@ export async function resolveLexicon(nsid, net) {
     publisher = dids[0]
   }
 
-  const pds = pdsEndpoint(await resolveDid(publisher, net))
+  let doc
+  try {
+    doc = await resolveDid(publisher, net)
+  } catch (err) {
+    if (err instanceof AtagentError && err.code === 'DidNotFound') {
+      throw new AtagentError('LexiconNotFound', `The Lexicon publisher ${publisher} named at ${name} does not exist.`, SCHEMA_HINT)
+    }
+    throw lookupFailed(nsid, `the publisher ${publisher} could not be resolved`, err)
+  }
+  const pds = pdsEndpoint(doc)
   if (!pds) throw new AtagentError('LexiconNotFound', `The Lexicon publisher ${publisher} has no PDS in its DID document.`, SCHEMA_HINT)
 
   let record
@@ -51,7 +70,7 @@ export async function resolveLexicon(nsid, net) {
     if (isRecordNotFound(err)) {
       throw new AtagentError('LexiconNotFound', `The publisher ${publisher} has no schema record for ${nsid}.`, SCHEMA_HINT)
     }
-    throw err
+    throw lookupFailed(nsid, `the publisher's server ${pds} did not answer`, err)
   }
   const { $type, ...schema } = record.value ?? {}
   if (schema.id !== nsid) {
@@ -105,6 +124,10 @@ export async function validateRecord({ collection, record, schemas = [], preferP
       try {
         schema = (await resolveLexicon(nsid, net)).schema
       } catch (err) {
+        // Only a schema that is known not to be published may come from a
+        // file. One that could not be looked up might be published and
+        // stricter than the file, so the answer is "not checked".
+        if (!isNotPublished(err)) return { valid: false, unresolved: true, lookupFailed: true, error: err.message, resolved }
         if (!local.has(nsid)) return { valid: false, unresolved: true, error: err.message, resolved }
         schema = local.get(nsid)
         unpublished.push(nsid)

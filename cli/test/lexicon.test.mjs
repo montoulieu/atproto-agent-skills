@@ -155,3 +155,59 @@ test('validateRecord names the fields a record has that its schema does not defi
   assert.equal(plain.valid, true)
   assert.equal('undeclared' in plain, false)
 })
+
+// --- a lookup that failed is not a schema that does not exist ---
+
+const dnsFailure = (code) => async (name) => {
+  const err = new Error(`queryTxt ${code} ${name}`)
+  err.code = code
+  throw err
+}
+const aNote = { $type: 'test.example.note', text: 'hello', createdAt: '2026-12-16T10:00:00.000Z' }
+
+test('a DNS lookup that times out is a failed lookup, not a missing schema', async () => {
+  for (const code of ['ETIMEOUT', 'ESERVFAIL', 'ECONNREFUSED', 'EAI_AGAIN']) {
+    const net = { ...lexiconNet(), resolveTxt: dnsFailure(code) }
+    await assert.rejects(resolveLexicon('test.example.note', net), (err) => {
+      assert.equal(err.code, 'LexiconLookupFailed', code)
+      assert.match(err.hint, /[Tt]ry again/)
+      assert.doesNotMatch(err.hint, /--no-validate/)
+      return true
+    })
+  }
+  for (const code of ['ENOTFOUND', 'ENODATA']) {
+    await assert.rejects(resolveLexicon('test.example.note', { ...lexiconNet(), resolveTxt: dnsFailure(code) }), { code: 'LexiconNotFound' })
+  }
+})
+
+test('a local schema file does not stand in for a published schema that could not be looked up', async () => {
+  const loose = structuredClone(noteSchema)
+  loose.defs.main.record.properties.text.maxLength = 100000
+  const net = { ...lexiconNet(), resolveTxt: dnsFailure('ETIMEOUT') }
+  const result = await validateRecord({ collection: 'test.example.note', record: aNote, schemas: [loose, defsSchema], preferPublished: true }, net)
+  assert.equal(result.valid, false)
+  assert.equal(result.unresolved, true)
+  assert.equal(result.lookupFailed, true)
+  assert.equal('unpublished' in result, false)
+})
+
+test('a failed fetch of the publisher or its schema record is a failed lookup too', async () => {
+  const net = lexiconNet()
+  const send = net.fetch
+  net.fetch = async () => {
+    throw new TypeError('fetch failed')
+  }
+  const result = await validateRecord({ collection: 'test.example.note', record: aNote, schemas: [noteSchema, defsSchema], preferPublished: true }, net)
+  assert.equal(result.valid, false)
+  assert.equal(result.lookupFailed, true)
+  net.fetch = send
+  assert.equal((await validateRecord({ collection: 'test.example.note', record: aNote, schemas: [noteSchema, defsSchema], preferPublished: true }, net)).valid, true)
+})
+
+test('a schema that is definitely not published can still come from a local file', async () => {
+  const thing = { lexicon: 1, id: 'test.unpublished.thing', defs: { main: { type: 'record', key: 'tid', record: { type: 'object', properties: { text: { type: 'string' } } } } } }
+  const record = { $type: 'test.unpublished.thing', text: 'x' }
+  const result = await validateRecord({ collection: 'test.unpublished.thing', record, schemas: [thing], preferPublished: true }, lexiconNet())
+  assert.equal(result.valid, true)
+  assert.deepEqual(result.unpublished, ['test.unpublished.thing'])
+})

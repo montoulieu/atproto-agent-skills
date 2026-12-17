@@ -66,13 +66,38 @@ function publicPlace(session) {
   }
 }
 
+// A member's record in someone else's Space is as private as that Space's
+// owner makes it. When the tool cannot see the owner's policy, say why.
+function visibilityUnknown(session, where, access) {
+  const ack = 'If the person accepts that anyone might be able to read this record, add --public to the same command.'
+  const reasons = {
+    'no-read-permission': [
+      'this sign-in covers only the account\'s own records there, not the owner\'s policy',
+      `Let the tool check: atagent login ${session.handle ?? session.did} --space ${where.space} --read (the person approves reading every member's records in it). ${ack}`,
+    ],
+    'not-published': ['its owner does not publish the policy', `Ask the person to check with the owner (${where.authority}) who can read it. ${ack}`],
+    unreachable: [`the owner's server could not be read just now (${access.detail ?? 'no answer'})`, 'Nothing was sent. Try again in a moment.'],
+  }
+  const [reason, hint] = reasons[access.why] ?? ['nothing here can look it up', ack]
+  return new AtagentError(
+    'SpaceVisibilityUnknown',
+    `This tool cannot see who may read ${where.space}: ${reason}. Its owner may have opened it to every account, so a record here is not known to be private.`,
+    hint,
+  )
+}
+
 function spacePlace(session, space, deps) {
   const where = parseSpaceUri(space)
   const base = { space: where.space, repo: session.did }
   const allows = async (op) => {
     if (spaceScopeAllows(session.scope, session.did, { ...where, ...op })) return true
     if (!op.collection || !hasBareSpaceGrant(session.scope, session.did, where)) return false
-    const declared = (await deps.declaredCollections?.(where.type).catch(() => [])) ?? []
+    const declared =
+      (await deps.declaredCollections?.(where.type).catch((err) => {
+        // A lookup that failed is not a type that declares nothing.
+        if (err?.code === 'LexiconLookupFailed') throw err
+        return []
+      })) ?? []
     return spaceScopeAllows(session.scope, session.did, { ...where, ...op }, declared)
   }
   return {
@@ -86,8 +111,15 @@ function spacePlace(session, space, deps) {
     // same acknowledgement as a public one. Asked after the scope check,
     // because finding out takes a network call.
     async checkOpen(ackPublic) {
-      const access = deps.spaceAccess ? await deps.spaceAccess(where.space) : null
-      if (access?.open === true) {
+      const access = deps.spaceAccess ? await deps.spaceAccess(where.space) : { open: 'unknown', why: 'unchecked' }
+      // Only a Space seen to be closed is private. One the tool cannot see
+      // into is treated like an open one: nothing goes in unacknowledged.
+      if (access.open !== true && access.open !== false) {
+        if (!ackPublic) throw visibilityUnknown(session, where, access)
+        this.whoCanRead = 'Unknown: this tool could not see who may read this Space. Its owner decides, and may have opened it to anyone.'
+        return
+      }
+      if (access.open === true) {
         if (!ackPublic) {
           throw new AtagentError(
             'SpaceIsOpen',
@@ -159,6 +191,13 @@ async function checkRecord({ collection, record, skipValidation }, deps) {
       ? { unpublishedSchemas: result.unpublished, schemaNote: 'Checked against a local schema file, because no published schema was found for these. Other apps cannot check this record.' }
       : {}
     return { record: typed, validated: true, keyType: result.keyType, ...note, ...(result.undeclared ? { undeclaredFields: result.undeclared } : {}) }
+  }
+  if (result.lookupFailed) {
+    throw new AtagentError(
+      'LexiconLookupFailed',
+      `The Lexicon for ${collection} could not be looked up just now: ${result.error}`,
+      'Nothing was sent. Try again in a moment. A local schema file cannot stand in for a published schema that could not be reached.',
+    )
   }
   if (result.unresolved) {
     throw new AtagentError(

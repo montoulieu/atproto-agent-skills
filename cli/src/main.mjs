@@ -9,7 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { realNet } from './net.mjs'
 import { openStore, defaultStateDir } from './store.mjs'
 import { describeIdentity, checkAgentBinding, resolveDid, accountStatus, servicesOf } from './identity.mjs'
-import { resolveLexicon, validateRecord } from './lexicon.mjs'
+import { resolveLexicon, validateRecord, isNotPublished } from './lexicon.mjs'
 import { parseAtUri, isSpaceUri, parseSpaceUri } from './aturi.mjs'
 import { isDid, isNsid } from './syntax.mjs'
 import { xrpcQuery, xrpcUrl, readXrpcResponse, getRecord, XrpcError } from './xrpc.mjs'
@@ -338,7 +338,10 @@ export async function run(argv, io = {}) {
     declaredCollections: async (type) => {
       const published = await resolveLexicon(type, net).then(
         (found) => found.schema,
-        () => undefined,
+        (err) => {
+          if (isNotPublished(err)) return undefined
+          throw err
+        },
       )
       const main = (published ?? schemas.find((schema) => schema.id === type))?.defs?.main
       return main?.type === 'space' && Array.isArray(main.collections) ? main.collections : []

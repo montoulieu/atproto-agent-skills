@@ -50,11 +50,10 @@ function policyFor(kind, { hideMembers, showMembers, anyoneCanRead } = {}, prev)
   if (kind !== 'members') throw new AtagentError('Usage', `Unknown kind of Space: ${kind}`, 'A Space is "personal" (the owner only) or has "members".')
   const kept = kindOf(prev) === 'members' ? prev : null
   const policy = { ...kept, $type: MEMBERS }
-  if (hideMembers) {
-    if (kept) Object.assign(policy, { publishPolicy: false, publishMembers: false })
-  } else if (showMembers || !kept) {
-    Object.assign(policy, { publishPolicy: true, publishMembers: true })
-  }
+  // Hiding the member list never hides the policy: a member has to be able to
+  // see whether the Space is open to anyone before writing into it.
+  if (hideMembers) Object.assign(policy, { publishPolicy: true, publishMembers: false })
+  else if (showMembers || !kept) Object.assign(policy, { publishPolicy: true, publishMembers: true })
   if (anyoneCanRead !== undefined) policy.publicRead = anyoneCanRead
   return policy
 }
@@ -538,10 +537,18 @@ export async function spaceAccess({ space, session, net, open = (s) => openSpace
   if (where.authority === session.did) {
     policy = await currentPolicy(session, where)
   } else {
-    if (!spaceScopeAllows(session.scope, session.did, { ...where, action: 'read' })) return { open: 'unknown' }
-    const published = await (await open(where.space)).repo(where.authority).catch(() => [])
+    // "unknown" is an answer the caller must act on: a Space nobody can see
+    // into is not known to be private. `why` says what stood in the way.
+    if (!spaceScopeAllows(session.scope, session.did, { ...where, action: 'read' })) return { open: 'unknown', why: 'no-read-permission' }
+    const reader = await open(where.space)
+    let published
+    try {
+      published = await reader.repo(where.authority)
+    } catch (err) {
+      return { open: 'unknown', why: 'unreachable', detail: err.message }
+    }
     policy = published.find((r) => r.collection === POLICY_RECORD && r.rkey === 'self')?.value?.policy
-    if (!policy) return { open: 'unknown' }
+    if (!policy) return { open: 'unknown', why: 'not-published' }
   }
   return { open: policy.publicRead === true, whoCanRead: whoCanRead(policy, where.authority) }
 }

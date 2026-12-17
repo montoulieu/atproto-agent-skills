@@ -74,6 +74,9 @@ const WRITE_ERRORS = `Errors
   LexiconUnresolved      the schema could not be found, so the record could not
                          be checked. Pass --schema FILE, or --no-validate only
                          if the person accepts an unchecked write.
+  LexiconLookupFailed    the schema lookup failed (DNS or a server did not
+                         answer). Nothing was sent. Try again; a schema file
+                         does not stand in for one that could not be reached.
   WriteNotApplied        the connection dropped before the write. Safe to retry.
   OutcomeUnknown         the connection dropped and the result could not be
                          confirmed. Read it (atagent get) before retrying.
@@ -371,6 +374,9 @@ ${WRITE_ERRORS}
                          unless the Space is open to anyone.
   SpaceIsOpen            anyone can read that Space. Tell the person; with
                          their yes, add --public to the same command.
+  SpaceVisibilityUnknown this tool cannot see who may read that Space, so
+                         it is not known to be private. The hint says how
+                         to find out; or, with the person's yes, --public.
   SpaceUnreachable       the Space does not exist, or this account may not
                          read it. Nothing was sent. Check the address.
   SpaceNotFound          this account has no such Space. Nothing was sent.`,
@@ -881,6 +887,9 @@ Needs the person
   SpaceIsOpen            the Space is open for anyone to read, so a record
                          there is not private. Tell the person; with their
                          yes, add --public to the same command.
+  SpaceVisibilityUnknown the tool cannot see who may read the Space. Follow
+                         the hint to find out, or tell the person it may be
+                         readable by anyone; with their yes, add --public.
   WriteBudget            this account made 100 changes through atagent in
                          ten minutes. Stop and tell the person what was
                          written. --bulk only if they want the rest done.
@@ -939,6 +948,10 @@ Not there (an answer: check the name)
 
 Could not find out (not an answer: try again later)
   DidUnavailable         the DID directory did not answer.
+  LexiconLookupFailed    a schema lookup failed: DNS or a server did not
+                         answer. Not proof the schema is missing.
+  SpaceVisibilityUnknown nobody can tell from here who may read a Space. The
+                         hint says what would show it.
   ServerUnreachable      a server did not answer or could not be reached.
                          In a Space listing, that member's records are
                          missing from this reading, not gone.
