@@ -1,7 +1,26 @@
 {
   "name": "atproto-agent-skills",
-  "description": "Skills and a command-line tool for an agent that lives on atproto: identity, sign-in, reading and writing records, private data in Spaces, finding the apps that already exist, and a local database per app.",
-  "version": "0.1.0",
+  "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more.",
+  "version": "0.2.0",
   "license": "MIT OR Apache-2.0",
-  "keywords": ["atproto", "at-protocol", "bluesky", "agents", "skills", "lexicon", "oauth", "spaces", "sqlite"]
+  "keywords": [
+    "atproto",
+    "at-protocol",
+    "bluesky",
+    "agents",
+    "skills",
+    "lexicon",
+    "oauth",
+    "spaces",
+    "sqlite"
+  ],
+  "mcpServers": {
+    "atagent": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/cli/dist/atagent.mjs",
+        "mcp"
+      ]
+    }
+  }
 }

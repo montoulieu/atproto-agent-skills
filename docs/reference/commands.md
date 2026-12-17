@@ -30,6 +30,8 @@ Every command, with the help page the tool prints for it. The tool's own `atagen
 
 **Memory**: [memory](#memory)
 
+**Skills**: [skills](#skills)
+
 **More help pages**: [errors](errors.md), [limits](limits.md)
 
 ## Overview
@@ -121,6 +123,10 @@ For agents without a shell
 Memory (kept on this machine only)
   atagent memory add|search|list ...     what the agent keeps about the person
                                          and its work; never leaves this machine
+
+Skills
+  atagent skills list|path|install       the skills for this tool; install adds
+                                         them to an agent without plugins
 ```
 
 ## whois
@@ -1552,6 +1558,38 @@ Errors
 Not done here: keeping memory in the person's atproto account. That needs
 a published record type under a domain the owner controls, which is not
 decided yet.
+```
+
+## skills
+
+`atagent help skills`
+
+```text
+atagent skills list|path|install
+
+The skills that come with this tool: one folder each, with a SKILL.md that
+tells an agent when and how to use atagent. Installing the plugin already
+gives an agent these skills. This is for an agent without plugins.
+
+  atagent skills list                    each skill: name, description, path
+  atagent skills path                    the folder that holds them
+  atagent skills install --to <folder> [--copy]
+                                         put every skill into <folder>
+
+install makes, in <folder>, a link to each skill's folder, so updating this
+copy of the tool updates the skills. If this copy moves or is deleted, the
+links break; --copy copies the folders instead. It makes <folder> if it is
+missing and never replaces anything in it: when a skill's name is taken
+there, it installs nothing (SkillExists). Links it made before are kept and
+listed in "alreadyLinked".
+
+Where agents look for skills (start a new session after installing):
+  ~/.agents/skills        Codex, Gemini CLI, Antigravity, Copilot, Cursor and
+                          others that read this shared folder
+  ~/.claude/skills        Claude Code
+  .agents/skills or .claude/skills inside a project, for that project only
+
+Errors: SkillExists, SkillsNotFound (see "atagent help errors").
 ```
 
 ---

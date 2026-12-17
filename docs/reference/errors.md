@@ -109,6 +109,8 @@ question to put to the person. Three rules cover most codes:
 | `SignInDenied` | [Needs the person](#needs-the-person) |
 | `SignInExpired` | [Needs the person](#needs-the-person) |
 | `SignInTimedOut` | [Needs the person](#needs-the-person) |
+| `SkillExists` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `SkillsNotFound` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `SpaceDataUnverified` | [About a Space](#about-a-space) |
 | `SpaceDeleted` | [About a Space](#about-a-space) |
 | `SpaceExists` | [About a Space](#about-a-space) |
@@ -373,6 +375,12 @@ From the other commands
                          record type. Nothing was sent.
   OutcomeUnknown         a report was sent but no answer came back: it may have
                          arrived. Do not send it again without the person.
+  SkillExists            a skill's name is already taken in the folder given to
+                         "atagent skills install". Nothing was changed: it never
+                         replaces anything. Ask the person before removing what
+                         is there, or choose another --to.
+  SkillsNotFound         this copy of atagent has no skills/ folder beside it.
+                         Run it from a full copy of the repo.
 ```
 
 ---

@@ -1,0 +1,20 @@
+{
+  "name": "atproto-agent-skills",
+  "interface": {
+    "displayName": "atproto agent skills"
+  },
+  "plugins": [
+    {
+      "name": "atproto-agent-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
