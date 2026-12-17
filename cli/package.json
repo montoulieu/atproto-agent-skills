@@ -12,7 +12,7 @@
     "src"
   ],
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\""

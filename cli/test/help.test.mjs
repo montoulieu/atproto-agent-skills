@@ -90,6 +90,10 @@ test('the help for log and undo says how long old values are kept, how to see an
   assert.match(TOPICS.errors, /^  UndoExpired /m)
 })
 
+test('help errors says NodeTooOld means installing Node 24 or newer', () => {
+  assert.match(TOPICS.errors, /NodeTooOld\s+atagent needs Node 24 or newer/)
+})
+
 test('help errors explains every error code the tool can raise', () => {
   const listed = new Set(listedCodes())
   assert.deepEqual(raisedCodes().filter((code) => !listed.has(code)), [])

@@ -1,8 +1,17 @@
 #!/usr/bin/env node
+// First: is this Node new enough? The check imports nothing, so on an old
+// Node it still loads, and says so the way every other error is said.
+import { nodeTooOld } from '../src/nodecheck.mjs'
 import { fileURLToPath } from 'node:url'
 
-// Node 22 marks its built-in SQLite as experimental and says so on stderr.
-// stderr is where this tool reports errors, so keep that one notice out of it.
+const tooOld = nodeTooOld(process.versions.node)
+if (tooOld) {
+  process.stderr.write(JSON.stringify(tooOld) + '\n')
+  process.exit(1)
+}
+
+// Some Node versions mark the built-in SQLite as experimental and say so on
+// stderr. stderr is where this tool reports errors, so keep that notice out.
 const emitWarning = process.emitWarning
 process.emitWarning = (warning, ...rest) => {
   const text = typeof warning === 'string' ? warning : warning?.message

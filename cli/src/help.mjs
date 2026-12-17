@@ -916,8 +916,10 @@ Nothing was sent: fix what you gave and run it again
                          forget" dropped it. Nothing was sent. Look at the
                          record now; the hint says how to write it back if
                          the person has a copy.
-  NodeTooOld             this Node cannot keep a query inside one database
-                         file, so "atagent db" is off. Everything else works.
+  NodeTooOld             atagent needs Node 24 or newer. Install it and run
+                         the command again. From "atagent db" it means this
+                         Node cannot keep a query inside one database file,
+                         so app databases are off; everything else works.
   CollectionTooLarge     too many records to mirror. Use the app's own
                          search ("atagent app"), or raise --max-records.
 
