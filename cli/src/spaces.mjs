@@ -15,7 +15,7 @@
 
 import { P256Keypair } from '@atproto/crypto'
 import { jsonToLex, lexToJson } from '@atproto/lex-json'
-import { COMMIT_MAC_PROFILE, RECORD_MAC_PROFILE, createSpaceSigHeaders, encapsulate, formatMacRequest, verifyRecord, verifyRepoStarFull } from '@atproto/space'
+import { COMMIT_MAC_PROFILE, RECORD_MAC_PROFILE, RepoCommit, createSpaceSigHeaders, encapsulate, formatMacRequest, serializeRecord, verifyCommit, verifyRecord, verifyRepoStarFull } from '@atproto/space'
 import { parseSpaceUri, formatSpaceUri } from './aturi.mjs'
 import { resolveDid, pdsEndpoint } from './identity.mjs'
 import { spaceScopeAllows, spaceScopes, spaceGrantReach, spaceCreateKeys, scopeMissing } from './scope.mjs'
@@ -166,6 +166,12 @@ async function hostOf(did, net) {
   return { pds, kem: typeof method?.publicKeyMultibase === 'string' ? `did:key:${method.publicKeyMultibase}` : null }
 }
 
+// "collection/rkey" back into its parts. A record key has no slash.
+function splitPath(path) {
+  const at = path.lastIndexOf('/')
+  return { collection: path.slice(0, at), rkey: path.slice(at + 1) }
+}
+
 function toRecord(where, author, { collection, rkey, cid, value }) {
   return { uri: formatSpaceUri({ ...where, author, collection, rkey }), author, collection, rkey, cid: String(cid), value }
 }
@@ -231,6 +237,40 @@ export async function openSpace({ space, session, net }) {
   const unverified = (author, host, err) =>
     new AtagentError('SpaceDataUnverified', `What ${host.pds} returned for ${author} could not be verified against that account's key: ${err.message}`, 'Do not use it. Try again later; if it keeps happening, tell the person.')
 
+  // Every entry of the writer set, one page after another.
+  async function writerUpdates() {
+    const nsid = 'com.atproto.space.listWriters'
+    return allPages(
+      async (cursor) => readXrpcResponse(await ask(owner.pds, where.authority, nsid, { space: where.space, limit: 1000, cursor }), { nsid, host: owner.pds }),
+      (page) => page.repos,
+    )
+  }
+
+  // One account's records in the Space and the commit they match, verified
+  // as a whole; null when that account's server holds nothing for the Space.
+  async function verifiedRepo(author) {
+    const host = await authorHost(author)
+    const nsid = 'com.atproto.space.getRepo'
+    const enc = await encapsulate(host.kem)
+    const res = await ask(host.pds, author, nsid, { space: where.space, repo: author }, { 'accept-signature': formatMacRequest(COMMIT_MAC_PROFILE, enc.keyShare) })
+    if (!res.ok) {
+      try {
+        await readXrpcResponse(res, { nsid, host: host.pds })
+      } catch (err) {
+        if (isXrpc(err, 'RepoNotFound')) return null
+        throw err
+      }
+    }
+    try {
+      return await verifyRepoStarFull(res.body, { ...enc, headers: res.headers, space: where.space, repo: author })
+    } catch (err) {
+      throw unverified(author, host, err)
+    }
+  }
+
+  const gap = (author, why) =>
+    new AtagentError('SpaceRepoGap', `The changes ${author} has made in ${where.space} could not be followed: ${why}.`, 'Read their records in full instead: atagent ls <space> --author <did>.')
+
   return {
     space: where.space,
     owner: where.authority,
@@ -253,16 +293,25 @@ export async function openSpace({ space, session, net }) {
     },
 
     async readWriters() {
-      const nsid = 'com.atproto.space.listWriters'
-      const updates = await allPages(
-        async (cursor) => readXrpcResponse(await ask(owner.pds, where.authority, nsid, { space: where.space, limit: 1000, cursor }), { nsid, host: owner.pds }),
-        (page) => page.repos,
-      )
+      const updates = await writerUpdates()
       // One entry per account, the latest last: it says whether that account
       // is still a writer or was removed.
       const present = new Map()
       for (const update of updates) present.set(update.repo, !String(update.$type ?? '').endsWith('#repoRemoved'))
       return [...present].filter(([, here]) => here).map(([did]) => did)
+    },
+
+    // Each account in the writer set with its current revision, or marked
+    // removed. For a reader kept open while a Space is watched, this also
+    // refreshes the list writers() answers with.
+    async writerStates() {
+      const latest = new Map()
+      for (const update of await writerUpdates()) {
+        latest.set(update.repo, { did: update.repo, removed: String(update.$type ?? '').endsWith('#repoRemoved'), rev: update.repoRev ?? null })
+      }
+      const states = [...latest.values()]
+      this.listed = Promise.resolve(states.filter((s) => !s.removed).map((s) => s.did))
+      return states
     },
 
     // Every record one account has in the Space, verified as a whole.
@@ -273,25 +322,97 @@ export async function openSpace({ space, session, net }) {
     // The same, or null when that account's server holds nothing for the Space.
     async repoOrNull(author) {
       await this.requireWriter(author)
+      const verified = await verifiedRepo(author)
+      if (!verified) return null
+      return verified.records.map((r) => toRecord(where, author, { collection: r.collection, rkey: r.rkey, cid: r.cid, value: lexToJson(r.record) }))
+    },
+
+    // One account's records, verified, with what it takes to follow their
+    // changes later (a "head"): the revision they were read at, and the CID of
+    // each record by its path.
+    async snapshot(author) {
+      await this.requireWriter(author)
+      const verified = await verifiedRepo(author)
+      if (!verified) return { head: { rev: null, cids: {} }, records: [] }
+      const cids = {}
+      for (const r of verified.records) cids[`${r.collection}/${r.rkey}`] = String(r.cid)
+      const records = verified.records.map((r) => toRecord(where, author, { collection: r.collection, rkey: r.rkey, cid: r.cid, value: lexToJson(r.record) }))
+      return { head: { rev: verified.commit.rev, cids }, records }
+    },
+
+    // The changes one account has made since a head, checked as strictly as a
+    // full read: each page's commit against the MAC its server made for this
+    // request, each value against its CID, and the records the changes lead
+    // to against that commit. One entry per record that changed, in order.
+    // A log that does not lead to the commit (the server dropped old entries,
+    // or the head is stale) is a SpaceRepoGap: read the records in full then.
+    async changesSince(author, head) {
+      await this.requireWriter(author)
       const host = await authorHost(author)
-      const nsid = 'com.atproto.space.getRepo'
-      const enc = await encapsulate(host.kem)
-      const res = await ask(host.pds, author, nsid, { space: where.space, repo: author }, { 'accept-signature': formatMacRequest(COMMIT_MAC_PROFILE, enc.keyShare) })
-      if (!res.ok) {
+      const nsid = 'com.atproto.space.listRepoOps'
+      const state = RepoCommit.fromRecords(Object.entries(head.cids).map(([path, cid]) => ({ ...splitPath(path), cid })))
+      const changes = new Map()
+      let cursor
+      let commit
+      let rev = head.rev ?? ''
+      for (let page = 0; ; page++) {
+        if (page >= MAX_PAGES) throw gap(author, `the list of changes did not end after ${MAX_PAGES} pages`)
+        const enc = await encapsulate(host.kem)
+        const params = { space: where.space, repo: author, ...(head.rev ? { since: head.rev } : {}), limit: 1000, ...(cursor ? { cursor } : {}) }
+        const res = await ask(host.pds, author, nsid, params, { 'accept-signature': formatMacRequest(COMMIT_MAC_PROFILE, enc.keyShare) })
+        let body
         try {
-          await readXrpcResponse(res, { nsid, host: host.pds })
+          body = await readXrpcResponse(res, { nsid, host: host.pds })
         } catch (err) {
-          if (isXrpc(err, 'RepoNotFound')) return null
+          // Its server holds nothing for the Space any more: every record went.
+          if (isXrpc(err, 'RepoNotFound')) {
+            const gone = Object.keys(head.cids).map((path) => ({ ...splitPath(path), cid: null, prev: head.cids[path], rev: null }))
+            return { head: { rev: null, cids: {} }, changes: gone }
+          }
+          if (isXrpc(err, 'InvalidCursor')) throw gap(author, 'its server no longer has the changes from there')
           throw err
         }
+        try {
+          commit = jsonToLex(body.commit)
+          verifyCommit(commit, { ...enc, headers: res.headers, space: where.space, repo: author })
+        } catch (err) {
+          throw unverified(author, host, err)
+        }
+        for (const op of body.ops ?? []) {
+          if ((head.rev && op.rev <= head.rev) || op.rev < rev) throw gap(author, 'its changes came out of order')
+          rev = op.rev
+          const path = `${op.collection}/${op.rkey}`
+          const before = changes.get(path)
+          const known = before ? before.cid : (head.cids[path] ?? null)
+          if ((op.prev ?? null) !== known) throw gap(author, `${path} was not where its changes start`)
+          if (op.cid && op.value !== undefined) {
+            const { cid } = await serializeRecord(op.collection, op.rkey, jsonToLex(op.value))
+            if (String(cid) !== op.cid) throw unverified(author, host, new Error(`${path} does not match its CID`))
+          }
+          state.applyOp({ collection: op.collection, rkey: op.rkey, cid: op.cid ?? null, prev: op.prev ?? null })
+          changes.set(path, { collection: op.collection, rkey: op.rkey, cid: op.cid ?? null, prev: before ? before.prev : (op.prev ?? null), rev: op.rev, value: op.cid ? op.value : undefined })
+        }
+        cursor = body.cursor
+        if (!cursor) break
       }
-      let verified
-      try {
-        verified = await verifyRepoStarFull(res.body, { ...enc, headers: res.headers, space: where.space, repo: author })
-      } catch (err) {
-        throw unverified(author, host, err)
+      if (!state.matches(commit)) throw gap(author, 'its changes do not lead to its current records')
+
+      // A value comes only with the last change to a record; read any that
+      // did not come, checked on its own.
+      for (const change of changes.values()) {
+        if (!change.cid || change.value !== undefined) continue
+        const found = await this.record(author, change.collection, change.rkey)
+        if (found.cid !== change.cid) throw gap(author, `${change.collection}/${change.rkey} changed again while it was read`)
+        change.value = found.value
       }
-      return verified.records.map((r) => toRecord(where, author, { collection: r.collection, rkey: r.rkey, cid: r.cid, value: lexToJson(r.record) }))
+      const cids = { ...head.cids }
+      for (const [path, change] of changes) {
+        if (change.cid) cids[path] = change.cid
+        else delete cids[path]
+      }
+      // A record made and deleted again since the head did not change.
+      const changed = [...changes.values()].filter((c) => c.cid || c.prev)
+      return { head: { rev: commit.rev, cids }, changes: changed }
     },
 
     // One record of one account, verified.
