@@ -71,7 +71,9 @@ question to put to the person. Three rules cover most codes:
 | `LexiconNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `LexiconUnresolved` | [Not there](#not-there-an-answer-check-the-name) |
 | `ListTooLong` | [About a Space](#about-a-space) |
+| `LoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NodeTooOld` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `NoLoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NoPds` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoServer` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoSuchApp` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -105,6 +107,7 @@ question to put to the person. Three rules cover most codes:
 | `SpaceVisibilityUnknown` | [Needs the person](#needs-the-person), [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `SqlError` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `TimestampOff` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `UndoExpired` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `Usage` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseGuardedWrite` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -176,8 +179,15 @@ question to put to the person. Three rules cover most codes:
   CannotUndo             raw calls and changes to a Space are not undone
                          automatically. The hint has the reversing command
                          when there is one.
-  NodeTooOld             this Node cannot keep a query inside one database
-                         file, so "atagent db" is off. Everything else works.
+  UndoExpired            the old value that undo would put back is gone:
+                         the log keeps it for 14 days, or "atagent log
+                         forget" dropped it. Nothing was sent. Look at the
+                         record now; the hint says how to write it back if
+                         the person has a copy.
+  NodeTooOld             atagent needs Node 24 or newer. Install it and run
+                         the command again. From "atagent db" it means this
+                         Node cannot keep a query inside one database file,
+                         so app databases are off; everything else works.
   CollectionTooLarge     too many records to mirror. Use the app's own
                          search ("atagent app"), or raise --max-records.
 ```
@@ -197,8 +207,10 @@ question to put to the person. Three rules cover most codes:
                          the hint to find out, or tell the person it may be
                          readable by anyone; with their yes, add --public.
   WriteBudget            this account made 100 changes through atagent in
-                         ten minutes. Stop and tell the person what was
-                         written. --bulk only if they want the rest done.
+                         ten minutes. Every change counts: writes, undo,
+                         uploads, raw calls and changes to a Space. Stop
+                         and tell the person what was written. --bulk only
+                         if they want the rest done.
   ConfirmNeeded          the step deletes, takes access away, or cannot be
                          checked or undone. Make sure the person wants it,
                          then pass --confirm.
@@ -313,6 +325,11 @@ of its records). Otherwise Http<status> when the server sent no name.
 A code such as EACCES is the operating system's. A code such as
 TypeError is a fault in this tool: stop, and report it with the command
 that caused it.
+From the other commands
+  LoginPending           atagent mcp: a sign-in for that account is already
+                         waiting for the person. Call atagent_login_wait.
+  NoLoginPending         atagent mcp: no sign-in is waiting. Start one with
+                         atagent_login.
 ```
 
 ---

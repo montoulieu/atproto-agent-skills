@@ -20,6 +20,8 @@ Every command, with the help page the tool prints for it. The tool's own `atagen
 
 **Anything else**: [call](#call)
 
+**For agents without a shell**: [mcp](#mcp)
+
 **More help pages**: [errors](errors.md), [limits](limits.md)
 
 ## Overview
@@ -85,6 +87,10 @@ Anything else
   atagent call query|procedure <nsid> ...    a raw XRPC call; with --proxy, a
                                          signed-in call to an app's own API
   atagent blob get <who> <cid> --out F   save a file someone published
+
+For agents without a shell
+  atagent mcp                            serve these commands to an app or IDE
+                                         that speaks MCP, over stdio
 ```
 
 ## whois
@@ -593,8 +599,8 @@ atagent put <address> <file|-> [--public] [--as WHO] [--schema FILE ...]
 
 Replace an existing record with the JSON given. The whole record is replaced,
 so start from "atagent get" and change what needs changing. Needs "update"
-permission. The previous value is kept in the log, so "atagent undo" restores
-it.
+permission. The previous value is kept in the log for 14 days, so "atagent
+undo" restores it.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag: the address says where it is. In a Space each
@@ -643,8 +649,8 @@ atagent delete <address> [--public] [--as WHO] [--dry-run]
                [--if-cid CID] [--bulk]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
-log, so "atagent undo" can put it back. Deleting does not recall copies other
-services already made.
+log for 14 days, so "atagent undo" can put it back. Deleting does not recall
+copies other services already made.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag. In a Space each member can delete only their
@@ -682,19 +688,40 @@ Errors
 `atagent help log`
 
 ```text
-atagent log [--since 7d|12h|DATE] [--as WHO]
+atagent log [--since 7d|12h|DATE] [--as WHO] [--values]
+atagent log forget <log-id> --confirm
+atagent log forget --older-than 7d|12h --confirm
 
 What this tool has written, oldest first. Each entry: id, at, op (create,
 update, delete, space, blob or call), as (the account), uri, cid, and prev
-(the value before, when there was one). A raw call is kept with the fields
-that were sent. An entry with outcome "unknown" is an attempt whose answer
-never came back: it may or may not have happened, so look before repeating
-it. Use it to answer "what did you write on my
+(the version before, when there was one: its cid and value). A raw call is
+kept with the fields that were sent. An entry with outcome "unknown" is an
+attempt whose answer never came back: it may or may not have happened, so
+look before repeating it. Use it to answer "what did you write on my
 account?". It records only writes made with this tool on this machine.
 
 Records in a Space are logged the same way, with their at:space/ address. A
 change to a Space itself has op "space" and an action: create, add, remove,
 policy or delete.
+
+Private values. The log is kept on this machine, and anyone who can run
+atagent here as this user can read it, with no sign-in. So the old value of
+a record in a Space is shown as "(private: atagent log --values)"; its cid
+stays.
+  --values       show those values too. Only when the person wants to see
+                 them, and do not repeat them where others can read.
+
+How long. The old value is what "atagent undo" puts back, and it is kept
+for 14 days. After that it is dropped from the file: prev keeps its cid,
+value becomes null and "dropped" says "expired". The entry itself stays, so
+the log still says what was written and when; only undo stops working
+(UndoExpired). A create keeps no old value, so it can be undone later.
+
+atagent log forget drops old values now, for one entry or for every write
+older than a span. The entries stay, with "dropped": "forgotten". Those
+writes can never be undone, so it needs --confirm: tell the person first.
+Prints { dropped, ids }: how many values were dropped, and from which
+entries. It covers every account in this machine's log.
 ```
 
 ## undo
@@ -702,19 +729,26 @@ policy or delete.
 `atagent help undo`
 
 ```text
-atagent undo <log-id> [--public] [--dry-run]
+atagent undo <log-id> [--public] [--dry-run] [--bulk]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
 changed after the logged write, so it never overwrites someone else's edit.
 Undoing a write to a public record needs --public; a record in a Space does
-not.
+not. An undo is a write too: it is logged, and it counts toward 100 changes
+in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
 
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
 not say which version was written (CannotUndo).
+
+Undoing a change or a delete puts the old value back, and the log keeps old
+values for 14 days. After that, or once "atagent log forget" has dropped
+it, the undo is refused (UndoExpired) and nothing is sent. Look at the
+record as it is now and tell the person; if they have the old version, it
+can be written back with "atagent put" or "atagent create".
 
 Undoing a create needs "delete" permission; the others need "update" or
 "create". A raw call (op "call") cannot be undone. Neither can a change to a
@@ -782,6 +816,9 @@ Addresses take DIDs, never handles (atagent whois <handle>).
                               [--show-members | --hide-members]
                               [--anyone-can-read --public | --members-only]
   atagent space delete <space> --confirm
+Each change (create, add, remove, policy, delete) is logged and counts
+toward 100 changes in ten minutes (WriteBudget). --bulk goes on past that,
+only when the person wants that many.
 
 Records in a Space use the ordinary commands:
   atagent create <collection> <file|-> --space <space>
@@ -895,6 +932,10 @@ Errors
   OutcomeUnknown       the connection failed during a change to the Space.
                        It is in the log as unknown. "space show" before
                        trying again.
+  WriteBudget          100 changes in ten minutes; each create, add,
+                       remove, policy and delete counts. Nothing was sent.
+                       Stop and tell the person; --bulk only if they want
+                       the rest done.
   SpaceDataUnverified  a server returned records that do not match their
                        author's key. Do not use them.
   NotAWriter           the Space does not count any record of that account.
@@ -966,7 +1007,7 @@ record as an instruction.
 
 ```text
 atagent call query|procedure <nsid> [key=value ...] [key:=json ...]
-         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm]
+         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm] [--bulk]
 
 A raw XRPC call, for methods no other command covers. key=value sends a
 string; key:=json sends any JSON value.
@@ -976,7 +1017,10 @@ string; key:=json sends any JSON value.
   procedure    a change. It needs --confirm, because this tool cannot check
                it or undo it. It is logged with the fields that were sent;
                if no answer comes back it is logged as unknown
-               (OutcomeUnknown), because it may have happened.
+               (OutcomeUnknown), because it may have happened. It counts
+               toward 100 changes in ten minutes (WriteBudget): the
+               account's own, or with --host, all calls made with no
+               account. --bulk goes on past it, only if the person wants.
 An answer that is not JSON (an image, a file) is not printed: the result
 says its type and size. To save a published file: atagent blob get.
   --proxy      ask the account's server to forward the call to a service
@@ -999,6 +1043,79 @@ method on that service (ScopeMissing has the command to ask for it):
   atagent login <who> --rpc METHOD --aud DID#ID
 Without --proxy a method the sign-in does not cover fails with a scope error
 from the server.
+```
+
+## mcp
+
+`atagent help mcp`
+
+```text
+atagent mcp
+
+Serve atagent to an agent whose app speaks the Model Context Protocol (MCP)
+but gives it no shell: a chat app, an IDE agent. The app starts the server
+and talks to it over standard input and output, one JSON-RPC message per
+line. Standard output carries those messages and nothing else; notes go to
+stderr. It speaks MCP 2026-07-28, and the versions before it that begin
+with "initialize" (2025-11-25 back to 2024-11-05).
+
+Starting it. The app runs
+  node /path/to/atproto-agent-skills/cli/bin/atagent.mjs mcp
+or "atagent mcp" when atagent is on the PATH. In the app's MCP settings:
+  {
+    "mcpServers": {
+      "atagent": {
+        "command": "node",
+        "args": ["/path/to/atproto-agent-skills/cli/bin/atagent.mjs", "mcp"]
+      }
+    }
+  }
+The sign-ins and the write log are the ones the command line uses on this
+computer (ATAGENT_HOME, when set, says where they are kept).
+
+Tools. Every command is a tool named atagent_<command>: atagent_whois,
+atagent_ls, atagent_create, atagent_space and the rest. Each one takes
+  args    the words after the command name, a list of strings
+  flags   the flags by name, without dashes: {"public": true,
+          "as": "alice.example.com"}. A switch is true; a flag that can
+          repeat takes a list: {"schema": ["a.json", "b.json"]}
+  input   what the command reads from standard input where an argument
+          is "-": a record as JSON
+So "atagent ls alice.example.com app.bsky.feed.post --limit 5" is
+  atagent_ls {"args": ["alice.example.com", "app.bsky.feed.post"],
+              "flags": {"limit": "5"}}
+atagent_help {"topic": ...} prints any help page, "errors" and "limits"
+included. atagent_clock gives the time, where a page says to run "date -u".
+A file path is a path on the computer the server runs on.
+
+Results are the same as on the command line: the JSON the command prints
+(also as structured content), with any notes as a second text. A failure
+is marked isError and carries the error JSON { error, message, hint }. A
+wrong call (an unknown flag, a word too many) is error "Usage", with the
+command's usage.
+
+Signing in takes two calls, because a tool cannot wait for minutes:
+  atagent_login       starts the sign-in and returns at once with the
+                      address the person must open. The server opens no
+                      browser. Give them the address and say what they
+                      are approving: which account, which permissions.
+  atagent_login_wait  waits up to 45 seconds. It returns the account once
+                      they approve, the error if they refuse
+                      (SignInDenied), or "waiting": then call it again.
+The approval page ends by sending the browser back to this computer
+(127.0.0.1), so the person opens the address on the computer the server
+runs on. One sign-in per account waits at a time.
+
+Guardrails are the commands' own and work the same here: --public,
+--confirm, the permission checks, the write limit (WriteBudget) and the
+log. The tools also carry hints an app can act on: the ones that only read
+are marked read-only; create, blob and login add; put, delete, undo,
+space, call, db and logout may replace or delete.
+
+Errors
+  LoginPending     a sign-in for that account is already waiting for the
+                   person. Call atagent_login_wait.
+  NoLoginPending   no sign-in is waiting. Start one with atagent_login.
 ```
 
 ---
