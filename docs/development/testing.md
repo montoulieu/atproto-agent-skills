@@ -54,10 +54,13 @@ cargo test --locked
 cargo build --locked --release --target wasm32-wasip2
 ```
 
-The native test starts the embedded bundle in a temporary directory,
-checks the MCP tour and tool list, and exercises replacement of stale
-files. CI also builds the WebAssembly module. For an editor check, use
-the [Zed installation steps](../install.md#zed) in a trusted project.
+The native test resolves the executable relative to the extension work
+directory as Zed does. It checks the MCP tour, the tool list and replacement
+of stale files. CI also builds the WebAssembly module. For an editor check,
+follow the [Zed installation steps](../install.md#zed) in a trusted project.
+Confirm that the server stays connected for at least a minute and that
+`atagent_help` appears in the server’s tool list. A copy of the bundle in
+the work directory alone does not establish that Zed launched it.
 
 ## The local test network
 

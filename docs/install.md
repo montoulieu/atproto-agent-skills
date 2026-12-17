@@ -98,16 +98,23 @@ installed bundle. Cached installs can differ from your working tree.
 Use a checkout of [main](https://github.com/montoulieu/atproto-agent-skills/tree/main)
 for the [Zed extension](../zed/extension.toml). It was added after the
 v0.2.1 tag. Choose one server setup below. Both require Node 24 or newer
-on Zed’s PATH and use the same local account state as the CLI.
+and use the same local account state as the CLI.
 
 **Install the dev extension**
 
 1. Install [Rust via rustup](https://rustup.rs/) for the extension build.
 2. In Zed’s Extensions view, click **Install Dev Extension** and select the
    checkout’s `zed/` directory. Keep it next to `cli/` when building.
-3. Check that `atagent` is enabled in your Agent Panel’s MCP settings.
-   Ask “What can I do with atproto?” for the optional tour or try
-   “Use atagent_whois to look up atproto.com.”
+3. Open **Settings → AI → MCP Servers**. Look for a green indicator
+   next to `atagent`. The extension adds tools to the existing Agent
+   Panel and has no separate view.
+4. In the Agent Panel, ask “What can I do with atproto?” for the optional
+   tour or try “Use atagent_help to explain whois.” Neither needs sign-in.
+
+If the server times out after installing an older build, update the checkout
+and rebuild the dev extension in Zed. The extension uses Zed’s Node
+executable. If needed, set `node.path` in Zed settings to the absolute
+path printed by `node -p process.execPath` with Node 24 or newer.
 
 Zed compiles the bundled CLI into the extension. It copies the server
 into Zed’s extension work directory and starts it with Node. Rebuild the

@@ -16,6 +16,8 @@ test('Zed declares the atagent server and documents the optional skills and dire
   const section = (await read('docs/install.md')).split('## Zed\n')[1]?.split('\n## ')[0]
   assert.ok(section)
   assert.match(section, /Install Dev Extension/)
+  assert.match(section, /Settings → AI → MCP Servers/)
+  assert.match(section, /node\.path/)
   assert.match(section, /\.agents\/skills/)
   const config = JSON.parse(section.match(/\x60{3}json\n([^]+?)\n\x60{3}/)[1])
   assert.equal(config.context_servers.atagent.command, 'node')
