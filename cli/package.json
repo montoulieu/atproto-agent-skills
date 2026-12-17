@@ -23,5 +23,8 @@
     "@atproto/lexicon": "0.7.24",
     "@atproto/oauth-client-node": "0.6.0",
     "@atproto/space": "0.1.1"
+  },
+  "overrides": {
+    "zod": "4.6.7"
   }
 }
