@@ -50,6 +50,8 @@ const READS = { readOnlyHint: true, openWorldHint: true }
 const LOCAL = { readOnlyHint: true, openWorldHint: false }
 const ADDS = { readOnlyHint: false, destructiveHint: false, openWorldHint: true }
 const CHANGES = { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
+const LOCAL_ADDS = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
+const LOCAL_CHANGES = { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
 
 export const EFFECTS = {
   whois: READS,
@@ -85,6 +87,25 @@ export const EFFECTS = {
   call: CHANGES,
   // exec and drop.
   db: CHANGES,
+  // Bluesky's app: timelines, threads, search, profiles, notifications.
+  bsky: READS,
+  labels: READS,
+  // Sends a report to a moderation service; it cannot be withdrawn here.
+  report: ADDS,
+  // Reads the network; --into and --resume write to local files.
+  watch: ADDS,
+  // Writes a copy into a folder, never over existing files.
+  export: ADDS,
+  // Local only; forget deletes.
+  memory: LOCAL_CHANGES,
+  // join and leave.
+  group: CHANGES,
+  // send reaches another person; mark-read changes what they see as read.
+  dm: ADDS,
+  // publish may replace a published schema.
+  schema: CHANGES,
+  // Links or copies skills into a folder, never over what is there.
+  skills: LOCAL_ADDS,
 }
 
 // Commands that are not tools, and why.

@@ -45,7 +45,7 @@ question to put to the person. Three rules cover most codes:
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
 | `CollectionTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `ConfirmNeeded` | [Needs the person](#needs-the-person) |
+| `ConfirmNeeded` | [Needs the person](#needs-the-person), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `DidMismatch` | [Do not trust it](#do-not-trust-it) |
 | `DidNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `DidUnavailable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
@@ -78,6 +78,7 @@ question to put to the person. Three rules cover most codes:
 | `NoServer` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoSuchApp` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `NoSuchLogEntry` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `NotALabeler` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `NotAMember` | [About a Space](#about-a-space) |
 | `NotAWriter` | [About a Space](#about-a-space) |
 | `NotShared` | [About a Space](#about-a-space) |
@@ -85,13 +86,14 @@ question to put to the person. Three rules cover most codes:
 | `NotSpaceOwner` | [About a Space](#about-a-space) |
 | `NotYourRepo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `OneStatement` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent) |
+| `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `PublicNotAcknowledged` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `PublicOrSpace` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ReadOnlyQuery` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `RedirectRefused` | [Do not trust it](#do-not-trust-it) |
+| `ReportNotAccepted` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `ScopeMissing` | [Needs the person](#needs-the-person) |
 | `SecretRefused` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ServerUnreachable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
@@ -326,10 +328,21 @@ A code such as EACCES is the operating system's. A code such as
 TypeError is a fault in this tool: stop, and report it with the command
 that caused it.
 From the other commands
+  NotALabeler            the account named as a moderation service (--labeler,
+                         --to) runs none: its DID document has no
+                         #atproto_labeler. Check the DID.
   LoginPending           atagent mcp: a sign-in for that account is already
                          waiting for the person. Call atagent_login_wait.
   NoLoginPending         atagent mcp: no sign-in is waiting. Start one with
                          atagent_login.
+  ConfirmNeeded          "atagent report" sends a report that other people read
+                         and that cannot be withdrawn here. Read the reason and
+                         text to the person; with their yes, pass --confirm.
+  ReportNotAccepted      the moderation service does not take reports of this
+                         reason, about this kind of subject, or about this
+                         record type. Nothing was sent.
+  OutcomeUnknown         a report was sent but no answer came back: it may have
+                         arrived. Do not send it again without the person.
 ```
 
 ---
