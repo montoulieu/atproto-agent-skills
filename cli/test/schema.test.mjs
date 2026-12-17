@@ -527,6 +527,12 @@ test('schema dns names the TXT record and says whether DNS has it, telling a fai
   assert.equal(byHandle.json.record.value, `did=${ALICE}`)
 })
 
+test('schema dns takes one --did; a second is a usage error', async () => {
+  const two = await atagent(['schema', 'dns', 'com.example.book', '--did', ALICE, '--did', OTHER], { net: aliceWorld() })
+  assert.equal(two.code, 2, two.stderr)
+  assert.match(two.stderr, /one --did/)
+})
+
 test('schema publish needs --confirm; --public is not enough, and nothing is sent', async () => {
   const session = fakeSession()
   const res = await atagent(['schema', 'publish', await file(book()), '--public'], { net: aliceWorld(), session })

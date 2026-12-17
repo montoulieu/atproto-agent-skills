@@ -268,7 +268,11 @@ async function dns([nsid], flags, ctx) {
   if (!nsid) throw new UsageError(USAGE)
   if (!isNsid(nsid)) throw new AtagentError('InvalidNsid', `Not an NSID: ${nsid}`, 'Give a name such as com.example.book.')
   let did
-  if (flags.did !== undefined) did = isDid(flags.did) ? flags.did : (await ctx.didOf(flags.did)).did
+  if (flags.did !== undefined) {
+    const given = [flags.did].flat()
+    if (given.length > 1) throw new ctx.UsageError('schema dns takes one --did: the account that publishes the schemas.')
+    did = isDid(given[0]) ? given[0] : (await ctx.didOf(given[0])).did
+  }
   const authority = authorityOf(nsid)
   const group = nsid.split('.').slice(0, -1).join('.')
   const txt = await lexiconTxt(nsid, ctx.net)
@@ -412,7 +416,8 @@ export const command = {
     record: { type: 'boolean' },
     query: { type: 'boolean' },
     procedure: { type: 'boolean' },
-    did: { type: 'string' },
+    // Repeatable only because watch takes several; dns uses one.
+    did: { type: 'string', multiple: true },
     against: { type: 'string' },
   },
   maxArgs: { new: 1, check: Infinity, diff: 1, dns: 1, publish: 1 },

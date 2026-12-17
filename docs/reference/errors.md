@@ -47,10 +47,14 @@ question to put to the person. Three rules cover most codes:
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
 | `CollectionTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ConfirmNeeded` | [Needs the person](#needs-the-person), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `CursorTooOld` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `DidMismatch` | [Do not trust it](#do-not-trust-it) |
 | `DidNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `DidUnavailable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `DnsNotSet` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ExportIncomplete` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ExportMismatch` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ExportUnverified` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `FileExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileNotFound` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -98,6 +102,7 @@ question to put to the person. Three rules cover most codes:
 | `NotYourRepo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `OneStatement` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `OutNotEmpty` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `PublicNotAcknowledged` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `PublicOrSpace` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ReadOnlyQuery` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -105,6 +110,7 @@ question to put to the person. Three rules cover most codes:
 | `RecordNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `RedirectRefused` | [Do not trust it](#do-not-trust-it) |
 | `ReportNotAccepted` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ResumeMismatch` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `SchemaInvalid` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `SchemaNameStyle` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `ScopeMissing` | [Needs the person](#needs-the-person) |
@@ -120,9 +126,13 @@ question to put to the person. Three rules cover most codes:
 | `SpaceExists` | [About a Space](#about-a-space) |
 | `SpaceIsOpen` | [Needs the person](#needs-the-person) |
 | `SpaceNotFound` | [About a Space](#about-a-space) |
+| `SpaceRepoGap` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `SpaceUnreachable` | [About a Space](#about-a-space) |
 | `SpaceVisibilityUnknown` | [Needs the person](#needs-the-person), [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `SqlError` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `StreamError` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `StreamFailed` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `StreamRefused` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `TimestampOff` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UndoExpired` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -348,6 +358,16 @@ From the other commands
                          text.
   NoConversation         "dm send": the chat service opened no conversation to
                          send to. Nothing was sent. Try again later.
+  OutNotEmpty            --out is not a new or empty folder. Nothing was
+                         written. Give another folder; to go on with an export
+                         that stopped part-way, --resume <dir>.
+  ExportMismatch         --resume names a folder that does not hold an export of
+                         that account. Nothing was written.
+  ExportUnverified       what the server sent did not match its content ids
+                         (CIDs), so it was not kept. Try again later.
+  ExportIncomplete       the export stopped part-way. What was saved is kept;
+                         manifest.json says what is missing. For an account,
+                         --resume <dir> goes on.
   NotAGroup              the account named as a group is not on a group host:
                          its server does not say it hosts groups. Check the name
                          with the person.
@@ -396,6 +416,20 @@ From the other commands
                          is there, or choose another --to.
   SkillsNotFound         this copy of atagent has no skills/ folder beside it.
                          Run it from a full copy of the repo.
+  CursorTooOld           the stream no longer keeps events from that cursor
+                         (about 36 hours are kept). Start from now, or from a
+                         time it still has (--since 24h).
+  StreamRefused          the stream server refused the request; its message says
+                         why. Check the flags (atagent help watch).
+  StreamFailed           the stream could not be opened. Try again, or another
+                         --host.
+  StreamError            the stream server ended the stream. What was printed
+                         before is good; go on from the cursor in the note.
+  ResumeMismatch         that --resume name was saved by a watch of something
+                         else. Give each watch its own name.
+  SpaceRepoGap           a member's list of changes in a Space did not lead to
+                         their current records. atagent watch then reads them in
+                         full; atagent ls <space> --author <did> does the same.
 ```
 
 ---
