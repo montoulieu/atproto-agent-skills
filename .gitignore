@@ -5,3 +5,6 @@ checks/network.json
 checks/.state/
 checks/*.log
 .DS_Store
+
+# Agent worktrees made while working on this repo
+.claude/worktrees/
