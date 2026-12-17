@@ -26373,14 +26373,16 @@ function rpcScopeMissing(session, { nsid: nsid2, aud, what, also }) {
     `The person has to approve this. Ask them, then sign in again: atagent login ${session.handle ?? session.did} --rpc ${nsid2} --aud ${aud}${also ? `. ${also}` : ""}`
   );
 }
-function includedSets(granted) {
+function includeGrants(granted) {
   const out = [];
   for (const scope of String(granted ?? "").split(/\s+/)) {
     const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope);
-    if (!match || !isNsid(match[1])) continue;
-    out.push({ nsid: match[1], aud: new URLSearchParams(match[2] ?? "").get("aud") ?? void 0 });
+    if (match) out.push({ set: match[1], auds: new URLSearchParams(match[2] ?? "").getAll("aud") });
   }
   return out;
+}
+function includedSets(granted) {
+  return includeGrants(granted).filter(({ set: set2 }) => isNsid(set2)).map(({ set: set2, auds }) => ({ nsid: set2, aud: auds[0] }));
 }
 function permissionSetAllowsRpc(set2, includeAud, { nsid: nsid2, aud }) {
   if (set2?.type !== "permission-set" || !Array.isArray(set2.permissions)) return false;
@@ -26399,14 +26401,9 @@ function permissionSetAllowsRpc(set2, includeAud, { nsid: nsid2, aud }) {
   return false;
 }
 function includeAllows(granted, { set: set2, aud }) {
-  for (const scope of String(granted ?? "").split(/\s+/)) {
-    const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope);
-    if (!match || match[1] !== set2) continue;
-    if (aud === void 0) return true;
-    const auds = new URLSearchParams(match[2] ?? "").getAll("aud");
-    if (auds.length === 1 && (auds[0] === "*" || auds[0] === aud)) return true;
-  }
-  return false;
+  return includeGrants(granted).some(
+    (grant) => grant.set === set2 && (aud === void 0 || grant.auds.length === 1 && (grant.auds[0] === "*" || grant.auds[0] === aud))
+  );
 }
 function blobScopes(kinds = []) {
   return kinds.map((kind) => {
