@@ -71,18 +71,42 @@ var init_errors = __esm({
 // src/net.mjs
 import { resolveTxt, lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+function isPrivateV4([a, b]) {
+  return a === 0 || a === 10 || a === 127 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 192 && b === 0 || a === 198 && (b === 18 || b === 19) || a >= 224;
+}
+function ipv6Bytes(address) {
+  let text = address.replace(/%.*$/, "").toLowerCase();
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number);
+    text = text.slice(0, dotted.index) + `${(a << 8 | b).toString(16)}:${(c << 8 | d).toString(16)}`;
+  }
+  const [head, tail] = text.includes("::") ? text.split("::") : [text, void 0];
+  const groups = (part) => part ? part.split(":").map((g) => parseInt(g, 16)) : [];
+  const front = groups(head);
+  const back = groups(tail);
+  const words3 = tail === void 0 ? front : [...front, ...new Array(8 - front.length - back.length).fill(0), ...back];
+  return words3.flatMap((w) => [w >> 8, w & 255]);
+}
+function isPrivateV6(bytes3) {
+  const [b0, b1, b2, b3] = bytes3;
+  if (zero(bytes3, 0, 10) && bytes3[10] === 255 && bytes3[11] === 255) return isPrivateV4(bytes3.slice(12));
+  if (zero(bytes3, 0, 8) && bytes3[8] === 255 && bytes3[9] === 255 && zero(bytes3, 10, 12)) return isPrivateV4(bytes3.slice(12));
+  if (zero(bytes3, 0, 12)) return true;
+  if (b0 === 0 && b1 === 100 && b2 === 255 && b3 === 155) return true;
+  if (b0 === 1 && b1 === 0 && zero(bytes3, 2, 8)) return true;
+  if (b0 === 32 && b1 === 2) return true;
+  if (b0 === 32 && b1 === 1 && b2 === 0 && b3 === 0) return true;
+  if (b0 === 32 && b1 === 1 && b2 === 13 && b3 === 184) return true;
+  if ((b0 & 254) === 252) return true;
+  if (b0 === 254 && (b1 & 128) === 128) return true;
+  if (b0 === 255) return true;
+  return false;
+}
 function isPrivateAddress(address) {
   const kind = isIP(address);
-  if (kind === 4) {
-    const [a, b] = address.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || a === 100 && b >= 64 && b <= 127 || a === 169 && b === 254 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 192 && b === 0 || a === 198 && (b === 18 || b === 19) || a >= 224;
-  }
-  if (kind === 6) {
-    const text = address.toLowerCase();
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(text);
-    if (mapped) return isPrivateAddress(mapped[1]);
-    return text === "::" || text === "::1" || /^f[cd]/.test(text) || /^fe[89ab]/.test(text) || text.startsWith("ff") || text.startsWith("64:ff9b:");
-  }
+  if (kind === 4) return isPrivateV4(address.split(".").map(Number));
+  if (kind === 6) return isPrivateV6(ipv6Bytes(address));
   return false;
 }
 function refused(url2, why) {
@@ -159,13 +183,14 @@ function realNet(env = process.env, { fetch: send = fetch, lookup: lookup2 = dns
     }
   };
 }
-var TIMEOUT_MS, TEST_SETTINGS, LOCAL_NAMES;
+var TIMEOUT_MS, TEST_SETTINGS, LOCAL_NAMES, zero;
 var init_net = __esm({
   "src/net.mjs"() {
     init_errors();
     TIMEOUT_MS = 15e3;
     TEST_SETTINGS = ["ATAGENT_PLC_URL", "ATAGENT_ALLOW_HTTP", "ATAGENT_LEXICON_AUTHORITY", "ATAGENT_RELAY_URL", "ATAGENT_APPS_URL", "ATAGENT_SCHEMA_SEARCH_URL"];
     LOCAL_NAMES = /(^|\.)(localhost|local|internal|intranet|lan|home|corp)$/i;
+    zero = (bytes3, from3, to) => bytes3.slice(from3, to).every((x) => x === 0);
   }
 });
 
@@ -325,8 +350,22 @@ function parseHexKey(text) {
   if (!/^[0-9a-f]{64}$/i.test(hex3)) return null;
   return Buffer.from(hex3, "hex");
 }
-function osKeychain(dir, { platform = process.platform, exec = execFileSync } = {}) {
+function bounded(exec, timeoutMs) {
+  return (cmd, args, opts) => {
+    try {
+      return exec(cmd, args, { ...opts, timeout: timeoutMs, killSignal: "SIGKILL" });
+    } catch (err) {
+      if (err?.code === "ETIMEDOUT" || err?.signal === "SIGKILL" && err?.status == null) {
+        const seconds = Math.round(timeoutMs / 100) / 10;
+        throw new Error(`the OS keychain did not answer within ${seconds} s; it may be locked or waiting for an unlock prompt`, { cause: err });
+      }
+      throw err;
+    }
+  };
+}
+function osKeychain(dir, { platform = process.platform, exec: run3 = execFileSync, timeoutMs = KEYCHAIN_TIMEOUT_MS } = {}) {
   const account = accountFor(dir);
+  const exec = bounded(run3, timeoutMs);
   if (platform === "darwin") {
     return {
       get() {
@@ -416,7 +455,7 @@ function osKeychain(dir, { platform = process.platform, exec = execFileSync } = 
 function generateMasterKey() {
   return randomBytes(KEY_BYTES);
 }
-var ENCRYPTED_GROUPS, SERVICE, ALGO, KEY_BYTES, IV_BYTES;
+var ENCRYPTED_GROUPS, SERVICE, ALGO, KEY_BYTES, IV_BYTES, KEYCHAIN_TIMEOUT_MS;
 var init_secrets = __esm({
   "src/secrets.mjs"() {
     init_errors();
@@ -425,6 +464,7 @@ var init_secrets = __esm({
     ALGO = "aes-256-gcm";
     KEY_BYTES = 32;
     IV_BYTES = 12;
+    KEYCHAIN_TIMEOUT_MS = 3e4;
   }
 });
 
@@ -2770,11 +2810,11 @@ function FpLegendre(Fp, n) {
   const p1mod2 = (Fp.ORDER - _1n2) / _2n;
   const powered = Fp.pow(n, p1mod2);
   const yes = Fp.eql(powered, Fp.ONE);
-  const zero = Fp.eql(powered, Fp.ZERO);
+  const zero2 = Fp.eql(powered, Fp.ZERO);
   const no = Fp.eql(powered, Fp.neg(Fp.ONE));
-  if (!yes && !zero && !no)
+  if (!yes && !zero2 && !no)
     throw new Error("invalid Legendre symbol result");
-  return yes ? 1 : zero ? 0 : -1;
+  return yes ? 1 : zero2 ? 0 : -1;
 }
 function nLength(n, nBitLength) {
   if (nBitLength !== void 0)
@@ -3663,7 +3703,7 @@ function pippenger(c, fieldN, points, scalars) {
   const slength = scalars.length;
   if (plength !== slength)
     throw new Error("arrays of points and scalars must have equal length");
-  const zero = c.ZERO;
+  const zero2 = c.ZERO;
   const wbits = bitLen(BigInt(plength));
   let windowSize = 1;
   if (wbits > 12)
@@ -3673,18 +3713,18 @@ function pippenger(c, fieldN, points, scalars) {
   else if (wbits > 0)
     windowSize = 2;
   const MASK = bitMask(windowSize);
-  const buckets = new Array(Number(MASK) + 1).fill(zero);
+  const buckets = new Array(Number(MASK) + 1).fill(zero2);
   const lastBits = Math.floor((fieldN.BITS - 1) / windowSize) * windowSize;
-  let sum = zero;
+  let sum = zero2;
   for (let i = lastBits; i >= 0; i -= windowSize) {
-    buckets.fill(zero);
+    buckets.fill(zero2);
     for (let j = 0; j < slength; j++) {
       const scalar = scalars[j];
       const wbits2 = Number(scalar >> BigInt(i) & MASK);
       buckets[wbits2] = buckets[wbits2].add(points[j]);
     }
-    let resI = zero;
-    for (let j = buckets.length - 1, sumI = zero; j > 0; j--) {
+    let resI = zero2;
+    for (let j = buckets.length - 1, sumI = zero2; j > 0; j--) {
       sumI = sumI.add(buckets[j]);
       resI = resI.add(sumI);
     }
@@ -6239,15 +6279,18 @@ async function verifyRecordProof(carBytes, { did: did2, collection, rkey, signin
   }
   return { found: true, verified: true, uri: `at://${did2}/${collection}/${rkey}`, cid: recordCid, value, rev: verified.rev };
 }
-async function fetchVerifiedRecord({ pds, did: did2, collection, rkey, signingKey }, net) {
-  if (signingKey) {
+async function fetchVerifiedRecord({ pds, did: did2, collection, rkey, signingKey, noKeyReason }, net) {
+  let reason;
+  if (!signingKey) {
+    reason = noKeyReason ?? "the account publishes no #atproto signing key in its DID document";
+  } else {
     const nsid2 = "com.atproto.sync.getRecord";
     const url2 = xrpcUrl(pds, nsid2, { did: did2, collection, rkey });
-    let res;
+    let res = null;
     try {
       res = await net.fetch(url2);
-    } catch {
-      res = null;
+    } catch (err) {
+      reason = `its server could not be asked for a signed proof (${err.message})`;
     }
     if (res) {
       if (res.ok) {
@@ -6258,15 +6301,16 @@ async function fetchVerifiedRecord({ pds, did: did2, collection, rkey, signingKe
         }
         return { uri: proof.uri, cid: proof.cid, value: proof.value, verified: true };
       }
-      if (res.status === 400 || res.status === 404) {
-        const body = await res.clone().json().catch(() => null);
-        if (body && ["RecordNotFound", "RepoNotFound"].includes(body.error)) {
-          await readXrpcResponse(res, { nsid: nsid2, host: pds });
-        }
+      const body = await res.clone().json().catch(() => null);
+      if ((res.status === 400 || res.status === 404) && body && ["RecordNotFound", "RepoNotFound"].includes(body.error)) {
+        await readXrpcResponse(res, { nsid: nsid2, host: pds });
       }
+      const code2 = typeof body?.error === "string" ? ` ${body.error.slice(0, 64)}` : "";
+      reason = `its server gave no signed proof (HTTP ${res.status}${code2})`;
     }
   }
-  return getRecord({ pds, repo: did2, collection, rkey }, net);
+  const record4 = await getRecord({ pds, repo: did2, collection, rkey }, net);
+  return { ...record4, verified: false, unverifiedReason: reason };
 }
 function labelSigBytes(sig) {
   if (sig instanceof Uint8Array) return sig;
@@ -6460,7 +6504,13 @@ async function checkEndorsement(principalDid, agentDid, net) {
   if (record4?.value?.agent !== agentDid) {
     return { status: "unconfirmed", reason: "The endorsement record names a different agent." };
   }
-  return record4.verified ? { status: "confirmed", verified: true } : { status: "confirmed" };
+  if (!record4.verified) {
+    return {
+      status: "unverified",
+      reason: `The owner's endorsement record was found but could not be checked against the owner's signature: ${record4.unverifiedReason}. It does not confirm the agent.`
+    };
+  }
+  return { status: "confirmed", verified: true };
 }
 var AGENT_OF, ENDORSEMENT;
 var init_identity3 = __esm({
@@ -30818,6 +30868,31 @@ function externalRefs(schema2) {
   visit2(schema2.defs);
   return [...found];
 }
+function collectRecordErrors(lexicons, collection, lexRecord2, firstErr) {
+  const doc = lexicons.get(collection);
+  const main = doc?.defs?.main;
+  const obj = main?.type === "record" ? main.record : null;
+  if (obj?.type !== "object" || !obj.properties || !lexRecord2 || typeof lexRecord2 !== "object" || Array.isArray(lexRecord2)) {
+    return [firstErr.message];
+  }
+  const errors = [];
+  for (const [key, propDef] of Object.entries(obj.properties)) {
+    const single = {
+      type: "object",
+      properties: { [key]: propDef },
+      ...obj.required?.includes(key) ? { required: [key] } : {},
+      ...obj.nullable?.includes(key) ? { nullable: [key] } : {}
+    };
+    lexicons.remove(collection);
+    lexicons.add({ ...doc, defs: { ...doc.defs, main: { ...main, record: single } } });
+    try {
+      lexicons.assertValidRecord(collection, lexRecord2);
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+  return errors.length ? errors : [firstErr.message];
+}
 async function validateRecord({ collection, record: record4, schemas = [], preferPublished = false }, net) {
   const local = new Map(schemas.map((s) => [s.id, s]));
   const known = new Map(preferPublished ? [] : local);
@@ -30847,13 +30922,22 @@ async function validateRecord({ collection, record: record4, schemas = [], prefe
   }
   const lexicons = new Lexicons();
   try {
-    for (const nsid2 of resolved) lexicons.add(known.get(nsid2));
-    lexicons.assertValidRecord(collection, jsonToLexLegacy(record4));
+    for (const nsid2 of resolved) lexicons.add(structuredClone(known.get(nsid2)));
   } catch (err) {
     return { valid: false, error: err.message, resolved };
   }
+  const lexRecord2 = jsonToLexLegacy(record4);
+  const errors = [];
+  try {
+    lexicons.assertValidRecord(collection, lexRecord2);
+  } catch (err) {
+    errors.push(...collectRecordErrors(lexicons, collection, lexRecord2, err));
+  }
   const misplaced = checkRichText(record4);
-  if (misplaced.length) return { valid: false, error: misplaced.join(" "), resolved };
+  if (misplaced.length) errors.push(...misplaced);
+  if (errors.length) {
+    return { valid: false, error: errors[0], ...errors.length > 1 ? { errors } : {}, resolved };
+  }
   const used = unpublished.filter((nsid2) => resolved.includes(nsid2));
   const declared = known.get(collection)?.defs?.main?.record?.properties;
   const undeclared = declared ? Object.keys(record4).filter((key) => key !== "$type" && !(key in declared)) : [];
@@ -31237,7 +31321,13 @@ function checkScopes(text, { broad = false } = {}) {
       "Ask for the narrow permission instead (atagent help scope). If the person has said they want this much, add --broad."
     );
   }
-  return tokens.join(" ");
+  const rest = tokens.filter((t) => t !== "atproto");
+  return ["atproto", ...rest].join(" ");
+}
+function scopeDiffNote(granted, requested) {
+  const norm = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
+  if (!requested || !granted || norm(granted) === norm(requested)) return null;
+  return "The server normalized or narrowed the granted scope compared to requestedScope.";
 }
 var ALL_ACTIONS, SPACE_ACTIONS, SPACE_DEFAULT_ACTIONS, MANAGE_OPS, SERVICE2, MIME, isServiceRef, KINDS, TRANSITIONS;
 var init_scope = __esm({
@@ -31417,7 +31507,8 @@ async function checkRecord({ collection, record: record4, skipValidation }, deps
       "Check the NSID. If the schema is real but not published, pass it with --schema <file>. Use --no-validate only when the person accepts an unchecked write."
     );
   }
-  throw new AtagentError("InvalidRecord", `The record does not fit ${collection}: ${result.error}`);
+  const detail = result.errors?.length > 1 ? result.errors.join("; ") : result.error;
+  throw new AtagentError("InvalidRecord", `The record does not fit ${collection}: ${detail}`);
 }
 function span(ms) {
   const minutes = Math.round(ms / 6e4);
@@ -31425,19 +31516,22 @@ function span(ms) {
   const hours = Math.round(minutes / 60);
   return hours < 72 ? `${hours} hours` : `${Math.round(hours / 24)} days`;
 }
-function checkCreatedAt(record4, asDated, deps) {
-  if (asDated || typeof record4.createdAt !== "string") return;
+function createdAtProblem(record4, asDated, deps = {}) {
+  if (asDated || typeof record4?.createdAt !== "string") return null;
   const made = Date.parse(record4.createdAt);
-  if (Number.isNaN(made)) return;
+  if (Number.isNaN(made)) return null;
   const now = deps.now?.() ?? /* @__PURE__ */ new Date();
   const off = made - now.getTime();
-  if (Math.abs(off) <= CLOCK_SLACK_MS) return;
+  if (Math.abs(off) <= CLOCK_SLACK_MS) return null;
   const clock = now.toISOString().replace(/\.\d{3}Z$/, "Z");
-  throw new AtagentError(
-    "TimestampOff",
-    `createdAt is ${record4.createdAt}, ${span(Math.abs(off))} ${off < 0 ? "before" : "after"} the clock (${clock}).`,
-    `Nothing was sent. For a record made now, set createdAt to ${clock} (in a shell: date -u +%Y-%m-%dT%H:%M:%SZ). If it really was made at that time, as in an import, pass --as-dated.`
-  );
+  return {
+    message: `createdAt is ${record4.createdAt}, ${span(Math.abs(off))} ${off < 0 ? "before" : "after"} the clock (${clock}).`,
+    hint: `Nothing was sent. For a record made now, set createdAt to ${clock} (in a shell: date -u +%Y-%m-%dT%H:%M:%SZ). If it really was made at that time, as in an import, pass --as-dated.`
+  };
+}
+function checkCreatedAt(record4, asDated, deps) {
+  const problem = createdAtProblem(record4, asDated, deps);
+  if (problem) throw new AtagentError("TimestampOff", problem.message, problem.hint);
 }
 async function readCurrent(place, target) {
   try {
@@ -31658,7 +31752,8 @@ async function undoEntry({ entry, ackPublic, dryRun }, deps) {
     const { collection, rkey } = parseAtUri(plan.uri);
     result = await createRecord({ collection, rkey, record: plan.record, ...common }, deps);
   }
-  return dryRun ? { wouldUndo: entry.id, ...result } : { undid: entry.id, ...result };
+  const restoreNote = !dryRun && plan.op !== "delete" ? { validationNote: "Skipped: restoring the previous value from the log." } : {};
+  return dryRun ? { wouldUndo: entry.id, ...result } : { undid: entry.id, ...result, ...restoreNote };
 }
 var CLOCK_SLACK_MS, isDefiniteRefusal, loggedAs, UNDECLARED_NOTE, schemaNote, changedSince, badKey;
 var init_records = __esm({
@@ -39694,7 +39789,9 @@ async function listSpaces({ session }) {
       if (spaceScopeAllows(session.scope, session.did, { ...where, action: "read_self" })) add2(where, "server");
     }
   }
-  return { spaces: [...found.values()].sort((a, b) => a.space < b.space ? -1 : 1) };
+  const ownOnly = filters2.length > 0 && filters2.every((f) => f.spaceDid === session.did) && named.every((n) => n.authority === session.did);
+  const note = ownOnly ? 'This sign-in covers only your own Spaces. Spaces shared by others are not listed unless the grant covers them (--authority "*" or their Space address).' : void 0;
+  return { spaces: [...found.values()].sort((a, b) => a.space < b.space ? -1 : 1), ...note ? { note } : {} };
 }
 async function memberList(session, where) {
   try {
@@ -41027,6 +41124,8 @@ are needed. Prints:
                  confirmed    both halves are present
                  unconfirmed  the agent claims the owner; the owner has not
                               endorsed it. Treat as not linked.
+                 unverified   the owner's record was found but its server
+                              gave no signed proof. Treat as not linked.
                  unknown      the owner's server could not be reached. This is
                               not a "no"; try again later.
 
@@ -41080,6 +41179,11 @@ Read one record: { uri, cid, value }. The address is
 at://<did or handle>/<collection>/<record key>. The cid changes whenever the
 record changes.
 
+A public record is checked against the account's signature and comes back
+with "verified": true. When no signed proof can be had it comes back with
+"verified": false, an "unverifiedReason" and a note: treat it as the
+server's word only. A proof that fails is refused (RecordUnverified).
+
 A record in a Space has the address
 at:space/<owner DID>/<type>/<key>/<author DID>/<collection>/<record key>
 and needs a sign-in (atagent help space). Another member's record is checked
@@ -41092,20 +41196,23 @@ fields, and "required" for the ones a record must have.
 
 LexiconNotFound means the type's owner has not published a schema. A record of
 that type cannot be checked unless you have the schema as a file (--schema).`,
-      validate: `atagent validate <collection> <file|-> [--schema FILE ...]
+      validate: `atagent validate <collection> <file|-> [--schema FILE ...] [--as-dated]
 
 Check a record against its schema without writing anything. The record is JSON
-in a file, or "-" for standard input. Prints { valid, error?, resolved }.
-Exits 0 if valid, 1 if not. "undeclared" lists fields the schema does not
-define: they pass, unchecked, and an app that goes by the schema ignores
-them, so a misspelt field name shows up here and nowhere else.
+in a file, or "-" for standard input. Prints { valid, error?, errors?,
+resolved }. Exits 0 if valid, 1 if not. When several fields fail, "errors"
+lists all of them. "undeclared" lists fields the schema does not define: they
+pass, unchecked, and an app that goes by the schema ignores them, so a misspelt
+field name shows up here and nowhere else.
 
 Beyond the schema, a mention, link or tag in rich text must sit on the words
 it marks. Positions are counted in UTF-8 bytes, so text with accents or
-emoji shifts them; the error says what each range really covers.
+emoji shifts them; the error says what each range really covers. A createdAt
+more than ten minutes from the clock also fails, matching "atagent create".
 
 --schema FILE   use a schema from a file (repeat for each one). Needed for
-                types with no published schema, and for the types they refer to.`,
+                types with no published schema, and for the types they refer to.
+--as-dated      keep a createdAt that is far from the clock (such as an import).`,
       scope: `atagent scope [--create NSID] [--update NSID] [--delete NSID] [--write NSID]
               [--rpc METHOD ... --aud DID#ID] [--blob TYPE ...]
 atagent scope --space <space|type> [--read | --read-own] [--write NSID ...]
@@ -41143,8 +41250,8 @@ sign-in, a private setting):
   The call itself is then: atagent call query METHOD --proxy DID#ID
   --blob TYPE         upload files of that kind: image/*, image/png, video/mp4
 
---scope takes a whole permission string instead of the flags. It is checked
-before anyone is asked to approve it:
+--scope takes a whole permission string instead of the flags ("atproto" is
+added first if omitted). It is checked before anyone is asked to approve it:
   InvalidScope   not a permission the protocol defines, or malformed.
   AccountLevel   "account:" and "identity:" reach the account itself (email,
                  handle, keys). This tool never asks for them.
@@ -41158,6 +41265,7 @@ before anyone is asked to approve it:
               [--timeout SECONDS]
 atagent login <handle|did> --space <space|type> [--read | --read-own]
               [--write NSID ...] [--manage create|update|delete ...]
+              [--authority DID] [--key KEY]
 
 Sign in as a person's account. The person approves in their browser, on their
 own server's page; no password or token passes through you. The command prints
@@ -41173,12 +41281,24 @@ the end the approval page sends the browser back to http://127.0.0.1:<port>,
 which only this computer can open, so the address does not work from a phone
 or another computer.
 
+Over SSH or in a container: set ATAGENT_CALLBACK_PORT to a free port from
+1024 to 65535 (8765, say) where the tool runs, and pass --no-open. The person
+forwards that port from their own computer first:
+  ssh -L 8765:127.0.0.1:8765 <host>
+then opens the printed address in their own browser. The listener stays on
+127.0.0.1. A port already in use fails with CallbackPortBusy.
+
   --create/--update/--delete/--write NSID   what to ask for, per collection
   --space ...      ask for private data in a Space instead; the flags above
                    then apply to records in it (see atagent help scope).
                    The approval page shows the Space type's title and the
                    owner's handle, not the Space's key, so tell the person
                    which Space it is for.
+  --authority DID  with --space <type>: Spaces this account owns, or "*"
+                   for any owner. A Space address already names its owner.
+  --key KEY        with --space <type>: only the one Space with this key,
+                   such as groceries. With --manage create, the person can
+                   then make it: atagent space create <type> --key KEY
   --rpc METHOD --aud DID#ID   call one method of an app's own API as the
                    person (see atagent help scope and atagent help call)
   --blob TYPE      upload files of that kind (image/*, video/mp4)
@@ -41198,7 +41318,7 @@ Prints the account and the scope that was granted. A sign-in lasts about
 two weeks, then the person has to approve again (SignInExpired).
 
 Errors: SignInDenied (the person refused; do not retry without asking them),
-SignInTimedOut, WrongAccount.`,
+SignInTimedOut, WrongAccount, CallbackPortBusy.`,
       status: `atagent status
 
 Who is signed in. For each account: name, handle, did, scope (what it may do),
@@ -41869,9 +41989,13 @@ Needs the person
                          weeks). The hint has the login to repeat.
   WrongAccount           the browser approved a different account than the
                          one asked for. Nothing was kept. Ask which is meant.
-  KeychainUnavailable    the OS keychain could not be reached or the master key
-                         did not decrypt stored grants. Unlock the keychain or
-                         sign in again.
+  KeychainUnavailable    the OS keychain was locked, did not answer in time,
+                         or its key did not open the stored sign-ins. The
+                         sign-in has not expired: ask the person to unlock
+                         the keychain, then run the command again.
+  CallbackPortBusy       login cannot listen on ATAGENT_CALLBACK_PORT: the
+                         port is in use. Free it, or pick another port and
+                         forward that one.
 
 About a Space
   SpaceNotFound          no Space at that address. "atagent space ls".
@@ -42040,6 +42164,7 @@ there. An agent with no machine of its own needs an app's server instead.`
 var mcp_exports = {};
 __export(mcp_exports, {
   EFFECTS: () => EFFECTS,
+  FILES: () => FILES,
   LEFT_OUT: () => LEFT_OUT,
   PROTOCOL_VERSIONS: () => PROTOCOL_VERSIONS,
   buildTools: () => buildTools,
@@ -42072,22 +42197,20 @@ function insideAny(candidate, roots) {
     return rel === "" || !rel.startsWith("..") && !isAbsolute(rel);
   });
 }
-function filePathsOf(command13, args, flags) {
-  const paths = [];
-  if (["create", "put", "validate"].includes(command13) && args[1] && args[1] !== "-") paths.push(args[1]);
-  if (command13 === "blob" && args[0] === "upload" && args[1]) paths.push(args[1]);
-  if (command13 === "memory" && args[0] === "import" && args[1]) paths.push(args[1]);
-  if (command13 === "schema" && ["check", "diff", "publish"].includes(args[0]) && args[1]) paths.push(args[1]);
-  if (flags.out !== void 0 && flags.out !== null) paths.push(String(flags.out));
-  if (command13 === "export" && flags.resume !== void 0 && flags.resume !== null) paths.push(String(flags.resume));
-  if (command13 === "schema" && flags.against !== void 0 && flags.against !== null) paths.push(String(flags.against));
-  if (flags.schema !== void 0 && flags.schema !== null) {
-    for (const s of Array.isArray(flags.schema) ? flags.schema : [flags.schema]) paths.push(String(s));
-  }
-  return paths;
+function filePathsOf(command13, args, flags, module) {
+  const declared = typeof module?.files === "function" ? module.files : FILES[command13];
+  if (!declared) return null;
+  return [...declared(args, flags), ...PATH_FLAGS.flatMap((name2) => listOf(flags[name2]))];
 }
-function checkMcpPaths(command13, args, flags, env) {
-  const paths = filePathsOf(command13, args, flags);
+function checkMcpPaths(command13, args, flags, env, module) {
+  const paths = filePathsOf(command13, args, flags, module);
+  if (!paths) {
+    return new AtagentError(
+      "PathRefused",
+      `MCP refused "atagent ${command13}": it does not say which local files it reads or writes, so the file sandbox cannot check it.`,
+      "Run it in a terminal instead. A command module says which files it touches with files(args, flags)."
+    );
+  }
   if (!paths.length) return null;
   const raw = String(env.ATAGENT_MCP_ALLOWED_DIRS ?? "").split(delimiter).map((s) => s.trim()).filter(Boolean);
   if (!raw.length) {
@@ -42095,6 +42218,15 @@ function checkMcpPaths(command13, args, flags, env) {
       "PathRefused",
       `MCP refused local file access for "${paths[0]}": no directories are allowed (ATAGENT_MCP_ALLOWED_DIRS is unset).`,
       'Use "-" with "input" for JSON records, or set ATAGENT_MCP_ALLOWED_DIRS in the MCP server environment to the directory(s) it may access.'
+    );
+  }
+  const state = [resolveReal(defaultStateDir(env))];
+  const own2 = paths.find((p) => insideAny(p, state));
+  if (own2) {
+    return new AtagentError(
+      "PathRefused",
+      `MCP refused local file access for "${own2}": it is in atagent's own state folder, which holds sign-ins and memory.`,
+      "Use a path inside ATAGENT_MCP_ALLOWED_DIRS and outside the state folder."
     );
   }
   const roots = raw.map(resolveReal);
@@ -42415,7 +42547,7 @@ async function serve({
   async function runCommand(command13, given, clientCaps) {
     const prepared = prepare2(command13, given);
     if (prepared.problem) return usageResult(command13, prepared.problem);
-    const pathErr = checkMcpPaths(command13, prepared.args, prepared.flags, env);
+    const pathErr = checkMcpPaths(command13, prepared.args, prepared.flags, env, modules.get(command13));
     if (pathErr) return errorResult(pathErr);
     const elicitErr = await maybeElicit(command13, prepared, clientCaps);
     if (elicitErr) return errorResult(elicitErr);
@@ -42636,7 +42768,7 @@ async function serveStdio(options = {}) {
   if (waitingLogins) process.exit(0);
   return 0;
 }
-var MODERN, HANDSHAKE, PROTOCOL_VERSIONS, VERSION_KEY, CAPABILITIES_KEY, SERVER_KEY, ANNOTATIONS_SINCE, STRUCTURED_SINCE, SERVER_INFO, CAPABILITIES, LIST_TTL_MS, PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR, UNSUPPORTED_VERSION, READS, LOCAL, ADDS, CHANGES, LOCAL_CHANGES, EFFECTS, LEFT_OUT, TOUR, INSTRUCTIONS, LOGIN_NOTE, WORD_BUDGET, TOOL_KEYS, NOT_PASSED, RUN_HELP, isObject4, words2, toolName, accountKey, GATED_FLAGS, usageOf, callNote, loginDescription, LOGIN_WAIT_USAGE, HELP_USAGE;
+var MODERN, HANDSHAKE, PROTOCOL_VERSIONS, VERSION_KEY, CAPABILITIES_KEY, SERVER_KEY, ANNOTATIONS_SINCE, STRUCTURED_SINCE, SERVER_INFO, CAPABILITIES, LIST_TTL_MS, PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR, UNSUPPORTED_VERSION, READS, LOCAL, ADDS, CHANGES, LOCAL_CHANGES, EFFECTS, LEFT_OUT, TOUR, INSTRUCTIONS, LOGIN_NOTE, WORD_BUDGET, TOOL_KEYS, NOT_PASSED, RUN_HELP, isObject4, words2, toolName, accountKey, NONE2, listOf, recordFile, FILES, PATH_FLAGS, GATED_FLAGS, usageOf, callNote, loginDescription, LOGIN_WAIT_USAGE, HELP_USAGE;
 var init_mcp = __esm({
   "src/mcp.mjs"() {
     init_main();
@@ -42644,6 +42776,7 @@ var init_mcp = __esm({
     init_options();
     init_help();
     init_errors();
+    init_store();
     MODERN = ["2026-07-28"];
     HANDSHAKE = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
     PROTOCOL_VERSIONS = [...MODERN, ...HANDSHAKE];
@@ -42735,6 +42868,45 @@ var init_mcp = __esm({
     words2 = (text) => text.split(/\s+/).filter(Boolean).length;
     toolName = (command13) => `atagent_${command13.replace(/[^A-Za-z0-9_.-]/g, "_")}`;
     accountKey = (who2) => String(who2).trim().toLowerCase().replace(/^at:\/\//, "").replace(/^@/, "");
+    NONE2 = () => [];
+    listOf = (value) => value === void 0 || value === null ? [] : [value].flat().map(String);
+    recordFile = (args) => args[1] !== void 0 && args[1] !== "-" ? [args[1]] : [];
+    FILES = {
+      whois: NONE2,
+      agent: NONE2,
+      describe: NONE2,
+      ls: NONE2,
+      get: NONE2,
+      lex: NONE2,
+      app: NONE2,
+      uses: NONE2,
+      find: NONE2,
+      status: NONE2,
+      scope: NONE2,
+      log: NONE2,
+      login: NONE2,
+      logout: NONE2,
+      delete: NONE2,
+      undo: NONE2,
+      space: NONE2,
+      call: NONE2,
+      // App databases are named, and live in the state folder.
+      db: NONE2,
+      bsky: NONE2,
+      labels: NONE2,
+      report: NONE2,
+      dm: NONE2,
+      group: NONE2,
+      // --resume and --into are names kept in the state folder.
+      watch: NONE2,
+      create: recordFile,
+      put: recordFile,
+      validate: recordFile,
+      blob: (args) => args[0] === "upload" ? args.slice(1) : [],
+      memory: (args) => args[0] === "import" ? args.slice(1) : [],
+      export: (args, flags) => listOf(flags.resume)
+    };
+    PATH_FLAGS = ["out", "schema"];
     GATED_FLAGS = ["public", "confirm", "broad", "bulk"];
     usageOf = (page) => page.trim().split(/\n[ \t]*\n/)[0];
     callNote = (command13) => `Called with {"args": [the words after "atagent ${command13}"], "flags": {name without dashes: value}, "input": what "-" reads}. The whole page: atagent_help {"topic": "${command13}"}.`;
@@ -43932,8 +44104,8 @@ function localFindings(doc) {
           if (odd.length) warn(path, RULE.kebab, `Not kebab-case: ${odd.slice(0, 5).join(", ")}${odd.length > 5 ? ", \u2026" : ""}.`, 'Write fixed values as lowercase words joined by "-", or refer to a token (com.example.defs#someValue).');
           const limits = ["minLength", "maxLength", "minGraphemes", "maxGraphemes"].filter((k) => node2[k] !== void 0);
           if (node2.format && limits.length) warn(path, RULE.formatAndLength, `${here} has format ${node2.format} and ${limits.join(", ")}.`, `Remove ${limits.join(", ")}: the format already bounds it.`);
-          const bounded = node2.format || node2.maxLength !== void 0 || node2.maxGraphemes !== void 0 || node2.enum || node2.const !== void 0;
-          if (inRecord && !bounded) warn(path, RULE.stringMaxLength, `${here} has no maximum length.`, "Add maxGraphemes for the length people see and maxLength in bytes (10 to 20 times as many), or a format.");
+          const bounded2 = node2.format || node2.maxLength !== void 0 || node2.maxGraphemes !== void 0 || node2.enum || node2.const !== void 0;
+          if (inRecord && !bounded2) warn(path, RULE.stringMaxLength, `${here} has no maximum length.`, "Add maxGraphemes for the length people see and maxLength in bytes (10 to 20 times as many), or a format.");
           if (node2.maxGraphemes !== void 0 && node2.maxLength === void 0 && !node2.format) {
             warn(path, RULE.graphemesAndBytes, `${here} limits graphemes but not bytes.`, `Add maxLength between ${node2.maxGraphemes * 10} and ${node2.maxGraphemes * 20}.`);
           } else if (node2.maxGraphemes > 0 && node2.maxLength !== void 0) {
@@ -44416,7 +44588,7 @@ ${USAGE7}`);
   }
   const key = kind === "record" ? flags.key ?? "tid" : kind === "space" ? flags.key ?? "any" : void 0;
   const doc = starterSchema({ nsid: nsid2, kind, key, collections });
-  const out = flags.out ?? join6("lexicons", ...nsid2.split(".")) + ".json";
+  const out = flags.out ?? defaultOut(nsid2);
   await mkdir4(dirname2(out), { recursive: true });
   try {
     await writeFile3(out, JSON.stringify(doc, null, 2) + "\n", { flag: "wx" });
@@ -44607,7 +44779,7 @@ async function publish([file2], flags, ctx) {
   });
   return 0;
 }
-var SCHEMA_COLLECTION2, PUBLISH_SCOPE, SCHEMA_RECORD_LEXICON, DNS_ABSENT2, USAGE7, OWN_FLAGS, ALL_OWN, KINDS3, resolverFor, STATUS_MEANS, command9;
+var SCHEMA_COLLECTION2, PUBLISH_SCOPE, SCHEMA_RECORD_LEXICON, DNS_ABSENT2, USAGE7, OWN_FLAGS, ALL_OWN, KINDS3, resolverFor, defaultOut, STATUS_MEANS, command9;
 var init_schema3 = __esm({
   "src/commands/schema.mjs"() {
     init_syntax();
@@ -44656,6 +44828,7 @@ More: atagent help schema`;
         return { failed: err?.message ?? String(err) };
       }
     };
+    defaultOut = (nsid2) => join6("lexicons", ...nsid2.split(".")) + ".json";
     STATUS_MEANS = {
       set: 'DNS names one account as the publisher of these schemas: "publisher".',
       missing: "There is no such record, so nobody can find schemas under this name.",
@@ -44676,6 +44849,15 @@ More: atagent help schema`;
         against: { type: "string" }
       },
       maxArgs: { new: 1, check: Infinity, diff: 1, dns: 1, publish: 1 },
+      // Every local file a call reads or writes, for the MCP file sandbox: all
+      // the files check, diff and publish are given, --against, and the file new
+      // writes (its default when there is no --out).
+      files([sub, ...rest], flags) {
+        const given = (value) => value === void 0 || value === null ? [] : [String(value)];
+        if (sub === "new") return flags.out !== void 0 && flags.out !== null ? [String(flags.out)] : rest.slice(0, 1).map(defaultOut);
+        if (sub === "dns") return [];
+        return [...rest, ...given(flags.against)];
+      },
       dryRun: true,
       errors: {
         SchemaNameStyle: '"schema new": the name breaks the Lexicon style guide. Nothing was written. The hint has the fix.',
@@ -134821,13 +135003,61 @@ function oauthClient({ store, clientId, env }) {
     ...env.ATAGENT_ALLOW_HTTP ? { allowHttp: true } : {}
   });
 }
-function openInBrowser(url2) {
-  const [cmd, args] = process.platform === "darwin" ? ["open", [url2]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url2]] : ["xdg-open", [url2]];
+function browserCommand(url2, platform = process.platform) {
+  let href;
   try {
-    spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {
+    const parsed = new URL(url2);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    href = parsed.href;
+  } catch {
+    return null;
+  }
+  if (/[\s"]/.test(href)) return null;
+  const options = { stdio: "ignore", detached: true, shell: false };
+  if (platform === "darwin") return { cmd: "open", args: [href], options };
+  if (platform === "win32") {
+    return { cmd: "rundll32", args: ["url.dll,FileProtocolHandler", href], options: { ...options, windowsVerbatimArguments: true } };
+  }
+  return { cmd: "xdg-open", args: [href], options };
+}
+function openInBrowser(url2) {
+  const launch = browserCommand(url2);
+  if (!launch) return;
+  try {
+    spawn(launch.cmd, launch.args, launch.options).on("error", () => {
     }).unref();
   } catch {
   }
+}
+function callbackPort(env = {}) {
+  const raw = String(env.ATAGENT_CALLBACK_PORT ?? "").trim();
+  if (raw === "") return 0;
+  const port = /^\d{1,5}$/.test(raw) ? Number(raw) : NaN;
+  if (!(port >= 1024 && port <= 65535)) {
+    throw new AtagentError(
+      "Usage",
+      `ATAGENT_CALLBACK_PORT is not a usable port: "${env.ATAGENT_CALLBACK_PORT}"`,
+      "Set it to a whole number from 1024 to 65535, such as 8765, or unset it to let the system pick a port."
+    );
+  }
+  return port;
+}
+async function openCallbackServer(port = 0) {
+  const server = createServer();
+  try {
+    await new Promise((resolve4, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve4));
+  } catch (err) {
+    server.close();
+    if (port && (err?.code === "EADDRINUSE" || err?.code === "EACCES")) {
+      throw new AtagentError(
+        "CallbackPortBusy",
+        `Cannot listen for the sign-in on 127.0.0.1:${port} (ATAGENT_CALLBACK_PORT): ${err.code === "EADDRINUSE" ? "another program is using that port" : "not allowed"}.`,
+        "Stop whatever uses the port (an earlier login still waiting, or an old ssh -L forward on this machine), or set ATAGENT_CALLBACK_PORT to another free port and forward that one instead."
+      );
+    }
+    throw err;
+  }
+  return server;
 }
 function waitForCallback(server, timeoutMs) {
   return new Promise((resolve4, reject) => {
@@ -134849,13 +135079,12 @@ function waitForCallback(server, timeoutMs) {
   });
 }
 async function login({ input: input2, scope: requested, only = false, name: name2, open: open6 = true, timeoutMs = 3e5 }, { store, net, env, notify }) {
-  const who2 = await describeIdentity(input2, net);
-  checkAccountName(store, who2.did, name2);
-  const previous = store.read("accounts", who2.did);
-  const scope = only ? requested : mergeScopes(previous?.scope, requested);
-  const server = createServer();
-  await new Promise((resolve4, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve4));
+  const server = await openCallbackServer(callbackPort(env));
   try {
+    const who2 = await describeIdentity(input2, net);
+    checkAccountName(store, who2.did, name2);
+    const previous = store.read("accounts", who2.did);
+    const scope = only ? requested : mergeScopes(previous?.scope, requested);
     const redirectUri = `http://127.0.0.1:${server.address().port}/callback`;
     const metadata = buildAtprotoLoopbackClientMetadata({ scope, redirect_uris: [redirectUri] });
     const client = oauthClient({ store, clientId: metadata.client_id, env });
@@ -134934,6 +135163,15 @@ async function openSession(account, { store, env }) {
     session = await client.restore(account.did);
     info = await session.getTokenInfo();
   } catch (err) {
+    for (let e = err, depth = 0; e && depth < 5; e = e.cause, depth++) {
+      if (e.code === "KeychainUnavailable") {
+        throw new AtagentError(
+          "KeychainUnavailable",
+          `The sign-in for ${account.handle ?? account.did} could not be read: ${e.message}`,
+          "Unlock the OS keychain (or answer its unlock prompt) and run the command again. The sign-in itself has not expired. If the keychain entry is gone for good, sign in again."
+        );
+      }
+    }
     throw new AtagentError(
       "SignInExpired",
       `The sign-in for ${account.handle ?? account.did} is no longer usable: ${err.message}`,
@@ -135265,6 +135503,13 @@ function refuseRawCall(kind, given) {
   if (SPACE_COMMANDS_L[nsid2]) {
     throw new AtagentError("UseSpaceCommand", `${given} changes a Space or who is in it.`, `Use ${SPACE_COMMANDS_L[nsid2]}, which says what is lost, asks for the person's yes where it matters, and logs the change.`);
   }
+  if (SPACE_FAMILIES.some((family) => nsid2.startsWith(family))) {
+    throw new AtagentError(
+      "UseSpaceCommand",
+      `${given} is a change to a Space, and is not made as a raw call.`,
+      'Use "atagent space" for the Space and its members (atagent help space), and create, put or delete for its records: each checks the change and logs it. Reading a Space with "atagent call query" is still allowed.'
+    );
+  }
   if (!HARMLESS_L.has(nsid2) && ACCOUNT_FAMILIES.some((family) => nsid2.startsWith(family))) {
     throw new AtagentError(
       "AccountLevel",
@@ -135273,7 +135518,7 @@ function refuseRawCall(kind, given) {
     );
   }
 }
-var RECORD_WRITES, BULK, SPACE_COMMANDS, SECRETS, ACCOUNT_FAMILIES, HARMLESS, lower2, byLower, SECRETS_L, RECORD_WRITES_L, BULK_L, SPACE_COMMANDS_L, HARMLESS_L;
+var RECORD_WRITES, BULK, SPACE_COMMANDS, SPACE_FAMILIES, SECRETS, ACCOUNT_FAMILIES, HARMLESS, lower2, byLower, SECRETS_L, RECORD_WRITES_L, BULK_L, SPACE_COMMANDS_L, HARMLESS_L;
 var init_rawcall = __esm({
   "src/rawcall.mjs"() {
     init_errors();
@@ -135292,6 +135537,7 @@ var init_rawcall = __esm({
       "com.atproto.memberspace.putMembers": "atagent space add <space> <who>",
       "com.atproto.memberspace.removeMembers": "atagent space remove <space> <who>"
     };
+    SPACE_FAMILIES = ["com.atproto.space.", "com.atproto.memberspace.", "com.atproto.simplespace."];
     SECRETS = /* @__PURE__ */ new Set([
       "com.atproto.server.createSession",
       "com.atproto.server.refreshSession",
@@ -135729,9 +135975,20 @@ Give a log id or --older-than, one of the two.`);
         const target = parseAtUri(args[0]);
         if (!target.collection || !target.rkey) throw new UsageError(`Not a record URI: ${args[0]}`);
         const who2 = await actor(target.repo);
-        const doc = await resolveDid(who2.did, net).catch(() => null);
+        let doc = null;
+        let noKeyReason;
+        try {
+          doc = await resolveDid(who2.did, net);
+        } catch (err) {
+          noKeyReason = `its DID document could not be fetched for the signing key (${err.message})`;
+        }
         const signingKey = signingKeyOf(doc, "#atproto");
-        print(await fetchVerifiedRecord({ pds: who2.pds, did: who2.did, collection: target.collection, rkey: target.rkey, signingKey }, net));
+        const record4 = await fetchVerifiedRecord({ pds: who2.pds, did: who2.did, collection: target.collection, rkey: target.rkey, signingKey, noKeyReason }, net);
+        if (!record4.verified) {
+          stderr(`note: this record was not checked against ${who2.did}'s signature: ${String(record4.unverifiedReason).replace(/\s+/g, " ")}. Treat it as the server's word only.
+`);
+        }
+        print(record4);
         return 0;
       }
       case "lex": {
@@ -135745,8 +136002,18 @@ Give a log id or --older-than, one of the two.`);
         if (!isNsid(collection)) throw new UsageError("Usage: atagent validate <collection> <file|->");
         const record4 = { $type: collection, ...await readJsonInput(source, io) };
         const result = await validateRecord({ collection, record: record4, schemas: await loadSchemas(flags.schema) }, net);
-        print(result.undeclared ? { ...result, note: UNDECLARED_NOTE } : result);
-        return result.valid ? 0 : 1;
+        const clockProblem = !result.unresolved ? createdAtProblem(record4, flags["as-dated"], { now: io.now }) : null;
+        let out = result;
+        if (clockProblem) {
+          if (result.valid) {
+            out = { ...result, valid: false, error: clockProblem.message, hint: clockProblem.hint };
+          } else {
+            const errors = [...result.errors ?? [result.error], clockProblem.message];
+            out = { ...result, errors, hint: clockProblem.hint };
+          }
+        }
+        print(out.undeclared ? { ...out, note: UNDECLARED_NOTE } : out);
+        return out.valid ? 0 : 1;
       }
       case "scope": {
         stdout(scopeFromFlags(flags) + "\n");
@@ -135768,7 +136035,8 @@ Waiting for approval...
           }
         );
         const { clientId, ...shown } = account;
-        print(shown);
+        const diff2 = scopeDiffNote(shown.scope, shown.requestedScope);
+        print(diff2 ? { ...shown, scopeNote: diff2 } : shown);
         return 0;
       }
       case "status": {
@@ -135779,7 +136047,17 @@ Waiting for approval...
           try {
             const s = await getStore();
             const session = await openSession(account, { store: s, env });
-            accounts.push({ ...base3, usable: true, encrypted: s.sessionEncrypted(account.did), server: session.pds, issuer: session.issuer, scope: session.scope, tokenExpiresAt: session.expiresAt ?? null });
+            const diff2 = scopeDiffNote(session.scope, account.requestedScope);
+            accounts.push({
+              ...base3,
+              usable: true,
+              encrypted: s.sessionEncrypted(account.did),
+              server: session.pds,
+              issuer: session.issuer,
+              scope: session.scope,
+              ...diff2 ? { requestedScope: account.requestedScope, scopeNote: diff2 } : {},
+              tokenExpiresAt: session.expiresAt ?? null
+            });
           } catch (err) {
             accounts.push({ ...base3, usable: false, problem: err.message, hint: err.hint });
           }
@@ -136121,7 +136399,7 @@ var init_main = __esm({
     init_spaces();
     init_blobfetch();
     init_car();
-    VERSION = "0.2.1";
+    VERSION = "0.2.2";
     WRITE_BUDGET = 100;
     WRITE_WINDOW_MS = 10 * 6e4;
     SERVER_HINTS = {

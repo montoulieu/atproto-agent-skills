@@ -63,3 +63,133 @@ test('with several accounts signed in and none named, the refusal says the choic
   )
   store.close()
 })
+
+// --- Opening the browser: the address never passes through a shell. ---
+import { createServer } from 'node:http'
+import { browserCommand, callbackPort, openCallbackServer, login, openSession } from '../src/oauth.mjs'
+import { AtagentError } from '../src/errors.mjs'
+
+const NASTY = 'https://pds.example.com/oauth/authorize?client_id=a b&request_uri=x%41&q=^caret&"quoted"=1&then=calc.exe'
+
+test('the browser command for each platform passes the address as one argument, without a shell', () => {
+  for (const platform of ['darwin', 'win32', 'linux', 'freebsd']) {
+    const launch = browserCommand(NASTY, platform)
+    assert.ok(launch, platform)
+    assert.notEqual(launch.options.shell, true, `${platform} must not use a shell`)
+    assert.doesNotMatch(launch.cmd, /^(cmd|cmd\.exe|powershell|sh|bash)$/i, `${platform} must not launch a shell`)
+    const href = launch.args[launch.args.length - 1]
+    // The whole address, every & and ^ included, is in the last argument.
+    assert.equal(href, new URL(NASTY).href)
+    assert.match(href, /&then=calc\.exe$/)
+    assert.match(href, /\^caret/)
+    // Nothing that would end or split an argument: no spaces, no quotes.
+    assert.doesNotMatch(href, /[\s"]/)
+  }
+  assert.equal(browserCommand(NASTY, 'darwin').cmd, 'open')
+  assert.equal(browserCommand(NASTY, 'linux').cmd, 'xdg-open')
+  const win = browserCommand(NASTY, 'win32')
+  assert.equal(win.cmd, 'rundll32')
+  assert.deepEqual(win.args.slice(0, -1), ['url.dll,FileProtocolHandler'])
+  assert.equal(win.options.windowsVerbatimArguments, true)
+})
+
+test('only http and https addresses are ever opened', () => {
+  for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'ms-settings:', 'calc.exe', '', 'not a url', 'smb://host/share']) {
+    for (const platform of ['darwin', 'win32', 'linux']) assert.equal(browserCommand(url, platform), null, `${platform}: ${url}`)
+  }
+  assert.ok(browserCommand('http://127.0.0.1:2583/oauth/authorize?x=1', 'linux'))
+})
+
+// --- A fixed port for the sign-in callback, for SSH and containers. ---
+test('ATAGENT_CALLBACK_PORT is unset by default and must be a port from 1024 to 65535', () => {
+  assert.equal(callbackPort({}), 0)
+  assert.equal(callbackPort({ ATAGENT_CALLBACK_PORT: '' }), 0)
+  assert.equal(callbackPort({ ATAGENT_CALLBACK_PORT: '8765' }), 8765)
+  assert.equal(callbackPort({ ATAGENT_CALLBACK_PORT: ' 1024 ' }), 1024)
+  assert.equal(callbackPort({ ATAGENT_CALLBACK_PORT: '65535' }), 65535)
+  for (const bad of ['0', '80', '1023', '65536', '-1', '8765.5', '0x2000', 'abc', '87 65', '1e4']) {
+    assert.throws(() => callbackPort({ ATAGENT_CALLBACK_PORT: bad }), (err) => {
+      assert.equal(err.code, 'Usage', bad)
+      assert.match(err.message, /ATAGENT_CALLBACK_PORT/)
+      assert.match(err.hint, /1024/)
+      return true
+    })
+  }
+})
+
+const untouchedNet = () => {
+  const touched = []
+  const net = new Proxy({}, { get: (_, name) => (...a) => { touched.push(name); throw new Error('network used') } })
+  return { net, touched }
+}
+
+test('a bad ATAGENT_CALLBACK_PORT stops login before any network call', async () => {
+  const store = await storeWith([])
+  const { net, touched } = untouchedNet()
+  await assert.rejects(
+    login({ input: 'alice.test', scope: 'atproto', open: false }, { store, net, env: { ATAGENT_CALLBACK_PORT: '80' }, notify: () => {} }),
+    { code: 'Usage' },
+  )
+  assert.deepEqual(touched, [])
+  store.close()
+})
+
+test('the callback listens on the fixed port, on 127.0.0.1 only', async () => {
+  const probe = await openCallbackServer(0)
+  const port = probe.address().port
+  await new Promise((r) => probe.close(r))
+  const server = await openCallbackServer(port)
+  try {
+    assert.equal(server.address().port, port)
+    assert.equal(server.address().address, '127.0.0.1')
+  } finally {
+    await new Promise((r) => server.close(r))
+  }
+})
+
+test('a busy ATAGENT_CALLBACK_PORT fails clearly, before any network call', async () => {
+  const taken = createServer()
+  await new Promise((r) => taken.listen(0, '127.0.0.1', r))
+  const port = taken.address().port
+  const store = await storeWith([])
+  const { net, touched } = untouchedNet()
+  try {
+    await assert.rejects(
+      login({ input: 'alice.test', scope: 'atproto', open: false }, { store, net, env: { ATAGENT_CALLBACK_PORT: String(port) }, notify: () => {} }),
+      (err) => {
+        assert.equal(err.code, 'CallbackPortBusy')
+        assert.match(err.message, new RegExp(String(port)))
+        assert.match(err.hint, /ATAGENT_CALLBACK_PORT/)
+        return true
+      },
+    )
+    assert.deepEqual(touched, [])
+  } finally {
+    store.close()
+    await new Promise((r) => taken.close(r))
+  }
+})
+
+// --- A locked keychain is not an expired sign-in. ---
+test('a keychain that cannot be read says so, instead of asking for a new sign-in', async () => {
+  const store = await storeWith([])
+  const locked = {
+    ...store,
+    read(group, key) {
+      if (group === 'sessions') throw new AtagentError('KeychainUnavailable', 'Cannot decrypt stored sign-in grants: the encryption key is missing from the OS keychain.', 'Unlock it.')
+      return store.read(group, key)
+    },
+    write: store.write,
+    remove: store.remove,
+    withLock: store.withLock,
+  }
+  const account = { did: 'did:plc:abcdefghijklmnopqrstuvwx', handle: 'alice.test', clientId: 'http://localhost?scope=atproto', scope: 'atproto' }
+  await assert.rejects(openSession(account, { store: locked, env: {} }), (err) => {
+    assert.equal(err.code, 'KeychainUnavailable')
+    assert.match(err.message, /alice\.test/)
+    assert.match(err.hint, /[Uu]nlock/)
+    assert.doesNotMatch(err.hint, /approve again/)
+    return true
+  })
+  store.close()
+})

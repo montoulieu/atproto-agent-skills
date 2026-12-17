@@ -14,9 +14,9 @@ import { resolveLexicon, validateRecord, isNotPublished } from './lexicon.mjs'
 import { parseAtUri, isSpaceUri, parseSpaceUri } from './aturi.mjs'
 import { isDid, isNsid } from './syntax.mjs'
 import { xrpcQuery, xrpcUrl, readXrpcResponse, getRecord, XrpcError } from './xrpc.mjs'
-import { scopeFor, spaceScopes, checkScopes, rpcScopes, rpcAllows, blobScopes, isServiceRef, scopeMissing, blobAllows } from './scope.mjs'
+import { scopeFor, spaceScopes, checkScopes, scopeDiffNote, rpcScopes, rpcAllows, blobScopes, isServiceRef, scopeMissing, blobAllows } from './scope.mjs'
 import { appendEntry, readEntries, countSince, shownEntries, heldValues, dropValues } from './journal.mjs'
-import { createRecord, updateRecord, deleteRecord, undoEntry, UNDECLARED_NOTE } from './records.mjs'
+import { createRecord, updateRecord, deleteRecord, undoEntry, createdAtProblem, UNDECLARED_NOTE } from './records.mjs'
 import { AtagentError, UsageError } from './errors.mjs'
 import { loadCommands, optionsWith, generalSection, errorsSection } from './commands.mjs'
 import { OPTIONS } from './options.mjs'
@@ -29,7 +29,7 @@ import * as spaces from './spaces.mjs'
 import { fetchBlob, sha256Of } from './blobfetch.mjs'
 import { sha256 } from './car.mjs'
 
-export const VERSION = '0.2.1'
+export const VERSION = '0.2.2'
 
 
 const WRITE_BUDGET = 100
@@ -557,9 +557,19 @@ export async function run(argv, io = {}) {
         const target = parseAtUri(args[0])
         if (!target.collection || !target.rkey) throw new UsageError(`Not a record URI: ${args[0]}`)
         const who = await actor(target.repo)
-        const doc = await resolveDid(who.did, net).catch(() => null)
+        let doc = null
+        let noKeyReason
+        try {
+          doc = await resolveDid(who.did, net)
+        } catch (err) {
+          noKeyReason = `its DID document could not be fetched for the signing key (${err.message})`
+        }
         const signingKey = signingKeyOf(doc, '#atproto')
-        print(await fetchVerifiedRecord({ pds: who.pds, did: who.did, collection: target.collection, rkey: target.rkey, signingKey }, net))
+        const record = await fetchVerifiedRecord({ pds: who.pds, did: who.did, collection: target.collection, rkey: target.rkey, signingKey, noKeyReason }, net)
+        if (!record.verified) {
+          stderr(`note: this record was not checked against ${who.did}'s signature: ${String(record.unverifiedReason).replace(/\s+/g, ' ')}. Treat it as the server's word only.\n`)
+        }
+        print(record)
         return 0
       }
 
@@ -575,8 +585,18 @@ export async function run(argv, io = {}) {
         if (!isNsid(collection)) throw new UsageError('Usage: atagent validate <collection> <file|->')
         const record = { $type: collection, ...(await readJsonInput(source, io)) }
         const result = await validateRecord({ collection, record, schemas: await loadSchemas(flags.schema) }, net)
-        print(result.undeclared ? { ...result, note: UNDECLARED_NOTE } : result)
-        return result.valid ? 0 : 1
+        const clockProblem = !result.unresolved ? createdAtProblem(record, flags['as-dated'], { now: io.now }) : null
+        let out = result
+        if (clockProblem) {
+          if (result.valid) {
+            out = { ...result, valid: false, error: clockProblem.message, hint: clockProblem.hint }
+          } else {
+            const errors = [...(result.errors ?? [result.error]), clockProblem.message]
+            out = { ...result, errors, hint: clockProblem.hint }
+          }
+        }
+        print(out.undeclared ? { ...out, note: UNDECLARED_NOTE } : out)
+        return out.valid ? 0 : 1
       }
 
       case 'scope': {
@@ -597,7 +617,8 @@ export async function run(argv, io = {}) {
           },
         )
         const { clientId, ...shown } = account
-        print(shown)
+        const diff = scopeDiffNote(shown.scope, shown.requestedScope)
+        print(diff ? { ...shown, scopeNote: diff } : shown)
         return 0
       }
 
@@ -609,7 +630,17 @@ export async function run(argv, io = {}) {
           try {
             const s = await getStore()
             const session = await oauth.openSession(account, { store: s, env })
-            accounts.push({ ...base, usable: true, encrypted: s.sessionEncrypted(account.did), server: session.pds, issuer: session.issuer, scope: session.scope, tokenExpiresAt: session.expiresAt ?? null })
+            const diff = scopeDiffNote(session.scope, account.requestedScope)
+            accounts.push({
+              ...base,
+              usable: true,
+              encrypted: s.sessionEncrypted(account.did),
+              server: session.pds,
+              issuer: session.issuer,
+              scope: session.scope,
+              ...(diff ? { requestedScope: account.requestedScope, scopeNote: diff } : {}),
+              tokenExpiresAt: session.expiresAt ?? null,
+            })
           } catch (err) {
             accounts.push({ ...base, usable: false, problem: err.message, hint: err.hint })
           }

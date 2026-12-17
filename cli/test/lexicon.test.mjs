@@ -211,3 +211,41 @@ test('a schema that is definitely not published can still come from a local file
   assert.equal(result.valid, true)
   assert.deepEqual(result.unpublished, ['test.unpublished.thing'])
 })
+
+test('validateRecord reports every invalid field in one pass, not only the first', async () => {
+  const multiSchema = {
+    lexicon: 1,
+    id: 'test.example.multi',
+    defs: {
+      main: {
+        type: 'record',
+        key: 'tid',
+        record: {
+          type: 'object',
+          required: ['rangeInteger', 'enumString', 'constInteger', 'lenString'],
+          properties: {
+            rangeInteger: { type: 'integer', maximum: 20 },
+            enumString: { type: 'string', enum: ['dog', 'bird'] },
+            constInteger: { type: 'integer', const: 42 },
+            lenString: { type: 'string', minLength: 10 },
+          },
+        },
+      },
+    },
+  }
+  const bad = {
+    $type: 'test.example.multi',
+    rangeInteger: 99,
+    enumString: 'cat',
+    constInteger: 7,
+    lenString: 'short',
+  }
+  const result = await validateRecord({ collection: 'test.example.multi', record: bad, schemas: [multiSchema] }, fakeNet())
+  assert.equal(result.valid, false)
+  assert.equal(result.errors.length, 4)
+  assert.equal(result.error, result.errors[0])
+  assert.ok(result.errors.some((e) => /rangeInteger/.test(e)), result.errors.join('\n'))
+  assert.ok(result.errors.some((e) => /enumString/.test(e)), result.errors.join('\n'))
+  assert.ok(result.errors.some((e) => /constInteger/.test(e)), result.errors.join('\n'))
+  assert.ok(result.errors.some((e) => /lenString/.test(e)), result.errors.join('\n'))
+})

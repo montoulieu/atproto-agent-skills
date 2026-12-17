@@ -26,6 +26,7 @@ atagent agent scout.example.com
 | `handleVerified: false` | it does not | give the DID; do not present the handle as theirs |
 | `isAgent: true`, owner `confirmed` | both sides published the link | "an agent of <owner>" |
 | owner `unconfirmed` | only the agent claims it | not linked. Anyone can claim any owner |
+| owner `unverified` | the owner's record was found, but its server gave no signed proof of it | not linked. Say the link could not be checked, and why (`reason`); never "an agent of <owner>" |
 | owner `unknown` | the owner's server could not be reached | not known yet. Never report this as "no" |
 | no owners listed | the account does not declare itself an agent | "does not declare itself an agent". This cannot show whether a program writes its records |
 

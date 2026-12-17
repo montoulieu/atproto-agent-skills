@@ -24,6 +24,10 @@ const SPACE_COMMANDS = {
   'com.atproto.memberspace.removeMembers': 'atagent space remove <space> <who>',
 }
 
+// Every other procedure in these families also changes a Space, its records or
+// who is in it. A new one must not slip through because it is not named above.
+const SPACE_FAMILIES = ['com.atproto.space.', 'com.atproto.memberspace.', 'com.atproto.simplespace.']
+
 // Methods whose answer is a credential, or something as good as one.
 const SECRETS = new Set([
   'com.atproto.server.createSession',
@@ -65,6 +69,13 @@ export function refuseRawCall(kind, given) {
   if (BULK_L[nsid]) throw new AtagentError('UseGuardedWrite', `${given} is not made as a raw call.`, BULK_L[nsid])
   if (SPACE_COMMANDS_L[nsid]) {
     throw new AtagentError('UseSpaceCommand', `${given} changes a Space or who is in it.`, `Use ${SPACE_COMMANDS_L[nsid]}, which says what is lost, asks for the person's yes where it matters, and logs the change.`)
+  }
+  if (SPACE_FAMILIES.some((family) => nsid.startsWith(family))) {
+    throw new AtagentError(
+      'UseSpaceCommand',
+      `${given} is a change to a Space, and is not made as a raw call.`,
+      'Use "atagent space" for the Space and its members (atagent help space), and create, put or delete for its records: each checks the change and logs it. Reading a Space with "atagent call query" is still allowed.',
+    )
   }
   if (!HARMLESS_L.has(nsid) && ACCOUNT_FAMILIES.some((family) => nsid.startsWith(family))) {
     throw new AtagentError(

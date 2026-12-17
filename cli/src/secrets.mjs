@@ -71,8 +71,31 @@ function parseHexKey(text) {
   return Buffer.from(hex, 'hex')
 }
 
-export function osKeychain(dir, { platform = process.platform, exec = execFileSync } = {}) {
+// No keychain helper is waited on longer than this. A locked keychain can sit
+// on an unlock prompt forever; long enough to answer one, short enough that a
+// command or an MCP call does not hang.
+export const KEYCHAIN_TIMEOUT_MS = 30_000
+
+// Run a keychain helper with a time limit. A helper that does not answer in
+// time is reported as an unavailable keychain, which the store handles like
+// any other (a fallback with a note, or a refusal with ATAGENT_KEYCHAIN=required).
+function bounded(exec, timeoutMs) {
+  return (cmd, args, opts) => {
+    try {
+      return exec(cmd, args, { ...opts, timeout: timeoutMs, killSignal: 'SIGKILL' })
+    } catch (err) {
+      if (err?.code === 'ETIMEDOUT' || (err?.signal === 'SIGKILL' && err?.status == null)) {
+        const seconds = Math.round(timeoutMs / 100) / 10
+        throw new Error(`the OS keychain did not answer within ${seconds} s; it may be locked or waiting for an unlock prompt`, { cause: err })
+      }
+      throw err
+    }
+  }
+}
+
+export function osKeychain(dir, { platform = process.platform, exec: run = execFileSync, timeoutMs = KEYCHAIN_TIMEOUT_MS } = {}) {
   const account = accountFor(dir)
+  const exec = bounded(run, timeoutMs)
 
   if (platform === 'darwin') {
     return {

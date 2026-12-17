@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { scopeFor, scopeAllows, mergeScopes, checkScopes, rpcScopes, rpcAllows, blobScopes, blobAllows } from '../src/scope.mjs'
+import { scopeFor, scopeAllows, mergeScopes, checkScopes, scopeDiffNote, rpcScopes, rpcAllows, blobScopes, blobAllows } from '../src/scope.mjs'
 
 test('scopeFor asks for identity only when nothing will be written', () => {
   assert.equal(scopeFor({}), 'atproto')
@@ -82,6 +82,19 @@ test('checkScopes passes every kind of permission the tool can use', () => {
   const text = `atproto repo:buzz.bookhive.book?action=create ${SPACE_OK} rpc:app.bsky.feed.getTimeline?aud=did:web:api.bsky.app%23bsky_appview blob:image/* include:com.example.authBasic`
   assert.equal(checkScopes(text), text)
   assert.equal(checkScopes('  atproto   repo:a.b.c  '), 'atproto repo:a.b.c')
+})
+
+test('checkScopes puts atproto first when omitted or placed later', () => {
+  assert.equal(checkScopes('repo:a.b.c'), 'atproto repo:a.b.c')
+  assert.equal(checkScopes('space:*?action=read', { broad: true }), 'atproto space:*?action=read')
+  assert.equal(checkScopes('repo:a.b.c atproto repo:d.e.f'), 'atproto repo:a.b.c repo:d.e.f')
+})
+
+test('scopeDiffNote flags when granted scope differs from requestedScope', () => {
+  assert.equal(scopeDiffNote('atproto repo:a.b.c', 'atproto repo:a.b.c'), null)
+  assert.equal(scopeDiffNote('atproto  repo:a.b.c', 'atproto repo:a.b.c'), null)
+  assert.equal(scopeDiffNote('atproto repo:a.b.c', undefined), null)
+  assert.match(scopeDiffNote('atproto space:*?authority=did:plc:me&action=read', 'atproto space:*?action=read'), /normalized or narrowed/)
 })
 
 test('checkScopes refuses a permission it does not know, and says which kinds exist', () => {

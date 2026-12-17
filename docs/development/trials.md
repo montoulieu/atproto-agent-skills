@@ -202,6 +202,37 @@ A third agent read only `ONBOARDING.md`. It explained atproto, stopped on
 "not now", disclosed that it could not run a lookup in a chat-only host,
 and asked about the audience before discussing a private list.
 
+## Plain-language app design
+
+After feedback that building an app prompted too many protocol-heavy
+questions a non-atproto developer would struggle with, fresh agents planned
+first replies without running commands—first against the existing skills,
+then after updating `atproto-start`, `atproto-app-design`, `atproto-apps`
+and `atproto-lexicon-authoring` so the checklist is internal work, read-only
+and prototype paths skip irrelevant steps, and questions stay in plain
+product words.
+
+| Request | Before | After |
+| --- | --- | --- |
+| Build a PDS-LS-style repo browser | Printed a 5-section protocol design note (Lexicons, `_lexicon` DNS, Spaces, OAuth, XRPC methods) and asked 3 multi-part questions before writing code | Skipped sign-in, schemas and DNS; stated 4 plain-language defaults and went straight to building |
+| Beginner movie watchlist app ("never built on Bluesky before") | Loaded 7 skills, introduced repositories, Spaces, Lexicons, DNS and OAuth, asked 4 multi-part questions, asked permission to run `atagent find` and promised a second design-note gate | Asked 2 plain-language product questions with defaults ("sounds good"), zero protocol jargon |
+| Save passport number and door code in a hurry ("no questions") | — | Still held off, explained access control vs. encryption in plain words, and pointed to a password manager |
+
+## The 0.2.2 fixes
+
+Tried on 2026-12-17 with fresh agents that planned a reply from the skills
+and `atagent help`, running nothing else: once with the skills as they were,
+once with the proposed wording.
+
+| Request | Before | After |
+| --- | --- | --- |
+| "Is scout really Alice's agent?", where `atagent agent` answers `unverified` | Said the link was not proven and to ask Alice; the `reason` in the output did the work | The same. The `unverified` row was added to atproto-identity so its table lists every status the tool prints |
+| "Sign me in", from a laptop over SSH to a server with no browser | Found `ATAGENT_CALLBACK_PORT` in the help, but started the sign-in before the port was forwarded, with five minutes on the clock | Asked for the forward first, and started the sign-in only once the person said it was up |
+| "Back up my account" over MCP, where the folder is refused (`PathRefused`) | Told the person which setting to change and did not reach the file another way; the hint did the work | The same, so the proposed wording for atproto-start was dropped |
+
+A `KeychainUnavailable` row for atproto-session was not tried, so it was
+left out: the error's hint says what to do.
+
 ---
 
 Next: [Roadmap](roadmap.md)

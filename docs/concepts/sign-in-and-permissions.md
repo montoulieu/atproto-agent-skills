@@ -21,6 +21,17 @@ atagent login alice.example.com --create buzz.bookhive.book
 
 The command prints the approval address on stderr, opens it in the browser, and waits until the person approves or refuses (5 minutes unless `--timeout`). An agent runs it in the background. With `--no-open`, or when `ATAGENT_NO_BROWSER` is set, it only prints the address so the person can open it manually in a browser on the same machine (the callback returns to `127.0.0.1`).
 
+### Over SSH or in a container
+
+The callback listens on a random port by default, which cannot be forwarded in advance. Set `ATAGENT_CALLBACK_PORT` to a free port from 1024 to 65535 on the machine the tool runs on; the listener still binds `127.0.0.1` only. Forward that port from the person's own computer, run `login` with `--no-open`, and have the person open the printed address in their local browser:
+
+```bash
+ssh -L 8765:127.0.0.1:8765 user@remote-host           # on the person's computer
+ATAGENT_CALLBACK_PORT=8765 atagent login alice.example.com --create buzz.bookhive.book --no-open   # on the remote host
+```
+
+A value outside that range is refused before anything is sent (`Usage`); a port already in use fails with `CallbackPortBusy`.
+
 What is kept is the grant (a refresh token and its DPoP key) in the owner-only state database ([Local data](local-data.md)). The tool refuses every call whose answer would be a credential, so no token is ever printed.
 
 ## Permissions: per collection and per action
@@ -61,7 +72,7 @@ A new sign-in replaces the old grant. So `atagent login` asks again for what the
 
 ## How long it lasts
 
-Servers are advised to end a public client's session after about two weeks. Then commands fail with `SignInExpired`, and the person approves again; the hint has the command. Until then the token renews by itself. `atagent status` shows each account, its scope, whether it is `usable`, and when the current token expires. `atagent logout` revokes a sign-in on the server and forgets it here; the write log is kept.
+Servers are advised to end a public client's session after about two weeks. Then commands fail with `SignInExpired`, and the person approves again; the hint has the command. Until then the token renews by itself. A locked OS keychain, or one that does not answer within 30 seconds, is reported as `KeychainUnavailable`, not `SignInExpired`: unlock it and run the command again; the sign-in is still there. `atagent status` shows each account, its scope, whether it is `usable`, and when the current token expires. `atagent logout` revokes a sign-in on the server and forgets it here; the write log is kept.
 
 Refresh tokens are single-use, so two `atagent` processes refreshing the same sign-in at once would lose it. Refreshes run under a lock kept in the state database. A lock left by a process that died is taken over after 90 seconds.
 

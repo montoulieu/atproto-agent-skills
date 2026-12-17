@@ -402,5 +402,12 @@ export function checkScopes(text, { broad = false } = {}) {
       'Ask for the narrow permission instead (atagent help scope). If the person has said they want this much, add --broad.',
     )
   }
-  return tokens.join(' ')
+  const rest = tokens.filter((t) => t !== 'atproto')
+  return ['atproto', ...rest].join(' ')
+}
+
+export function scopeDiffNote(granted, requested) {
+  const norm = (s) => String(s ?? '').trim().replace(/\s+/g, ' ')
+  if (!requested || !granted || norm(granted) === norm(requested)) return null
+  return 'The server normalized or narrowed the granted scope compared to requestedScope.'
 }

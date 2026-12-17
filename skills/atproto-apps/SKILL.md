@@ -7,7 +7,8 @@ description: Use when a person wants something an existing atproto app may alrea
 
 Reuse comes first on atproto. A record saved in an app's own type shows up in
 that app and in every other app that reads it. A type you invent shows up
-nowhere. So before saving to a new type, or building anything, look for what
+nowhere. So before saving to a new type, or building anything, run these
+read-only lookups yourself—no sign-in or permission is needed to check what
 exists.
 
 **REQUIRED BACKGROUND:** atproto-start. Writing the record: atproto-records.
@@ -60,7 +61,11 @@ same form of reference.
 
 ## Tell the person
 
-- which app and record type, who publishes it, and how many accounts use it
+Explain what you found in plain words—the app name, roughly how active it is,
+and whether saved items would be public or private—and put technical names
+(such as the raw record type) in the background unless they ask:
+
+- which app matches (and who publishes it, how actively it is used)
 - whether what you save would be public or private
 - what you could not check, such as whether the app displays records it did
   not write itself

@@ -171,3 +171,55 @@ test('osKeychain invokes Linux secret-tool via stdin', () => {
   kc.set(key)
   assert.deepEqual(kc.get(), key)
 })
+
+import { execFileSync } from 'node:child_process'
+import { KEYCHAIN_TIMEOUT_MS } from '../src/secrets.mjs'
+
+test('every keychain call has a time limit', () => {
+  assert.ok(KEYCHAIN_TIMEOUT_MS >= 5_000 && KEYCHAIN_TIMEOUT_MS <= 30_000)
+  for (const platform of ['darwin', 'linux']) {
+    const seen = []
+    const exec = (cmd, args, opts) => {
+      seen.push(opts)
+      return 'ab'.repeat(32)
+    }
+    const kc = osKeychain('/tmp/example-state', { platform, exec })
+    kc.get()
+    kc.set(Buffer.alloc(32, 1))
+    assert.equal(seen.length, 2)
+    for (const opts of seen) assert.equal(opts.timeout, KEYCHAIN_TIMEOUT_MS, platform)
+  }
+})
+
+// A keychain helper that never answers, as a locked keychain waiting on an
+// unlock prompt does.
+const hangingExec = (cmd, args, opts) => execFileSync(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { ...opts, input: undefined, stdio: ['ignore', 'pipe', 'pipe'] })
+
+test('a keychain that does not answer in time is given up on, not waited for', () => {
+  for (const platform of ['darwin', 'linux']) {
+    const kc = osKeychain('/tmp/example-state', { platform, exec: hangingExec, timeoutMs: 300 })
+    const started = Date.now()
+    assert.throws(() => kc.get(), /did not answer within/)
+    assert.throws(() => kc.set(Buffer.alloc(32, 1)), /did not answer within/)
+    assert.ok(Date.now() - started < 5_000)
+  }
+})
+
+test('a keychain timeout falls back like an unavailable keychain, unless ATAGENT_KEYCHAIN=required', async () => {
+  const kc = () => osKeychain('/tmp/example-state', { platform: 'linux', exec: hangingExec, timeoutMs: 300 })
+  const notes = []
+  const store = await openStore(await tempDir(), { keychain: kc(), onNote: (n) => notes.push(n) })
+  store.write('sessions', 'did:plc:alice', { refresh_token: 'fallback-tok' })
+  assert.deepEqual(store.read('sessions', 'did:plc:alice'), { refresh_token: 'fallback-tok' })
+  assert.match(notes.join(''), /did not answer within/)
+  store.close()
+
+  const strict = await openStore(await tempDir(), { keychain: kc(), env: { ATAGENT_KEYCHAIN: 'required' } })
+  assert.throws(() => strict.write('sessions', 'did:plc:alice', { refresh_token: 'nope' }), (err) => {
+    assert.equal(err.code, 'KeychainUnavailable')
+    assert.match(err.message, /did not answer within/)
+    assert.match(err.hint, /[Uu]nlock/)
+    return true
+  })
+  strict.close()
+})

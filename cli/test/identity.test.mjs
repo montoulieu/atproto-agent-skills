@@ -109,7 +109,8 @@ function bindingNet({ endorsement }) {
   })
 }
 
-test('checkAgentBinding confirms an agent when its principal endorses it', async () => {
+// Confirmation needs the owner's signature: see verify.test.mjs.
+test('checkAgentBinding does not confirm an endorsement it could not check against a signature', async () => {
   const net = bindingNet({
     endorsement: {
       uri: `at://${ALICE}/link.ident.endorsement/${AGENT}`,
@@ -118,8 +119,9 @@ test('checkAgentBinding confirms an agent when its principal endorses it', async
     },
   })
   const result = await checkAgentBinding(AGENT, net)
-  assert.equal(result.isAgent, true)
-  assert.deepEqual(result.principals, [{ did: ALICE, status: 'confirmed' }])
+  assert.equal(result.isAgent, false)
+  assert.equal(result.principals[0].status, 'unverified')
+  assert.match(result.principals[0].reason, /signing key/)
 })
 
 test('checkAgentBinding leaves a declaration unconfirmed when there is no endorsement', async () => {

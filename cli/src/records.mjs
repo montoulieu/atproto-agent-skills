@@ -206,7 +206,8 @@ async function checkRecord({ collection, record, skipValidation }, deps) {
       'Check the NSID. If the schema is real but not published, pass it with --schema <file>. Use --no-validate only when the person accepts an unchecked write.',
     )
   }
-  throw new AtagentError('InvalidRecord', `The record does not fit ${collection}: ${result.error}`)
+  const detail = result.errors?.length > 1 ? result.errors.join('; ') : result.error
+  throw new AtagentError('InvalidRecord', `The record does not fit ${collection}: ${detail}`)
 }
 
 // A new record says when it was made. An agent that does not look at the
@@ -221,19 +222,23 @@ function span(ms) {
   return hours < 72 ? `${hours} hours` : `${Math.round(hours / 24)} days`
 }
 
-function checkCreatedAt(record, asDated, deps) {
-  if (asDated || typeof record.createdAt !== 'string') return
+export function createdAtProblem(record, asDated, deps = {}) {
+  if (asDated || typeof record?.createdAt !== 'string') return null
   const made = Date.parse(record.createdAt)
-  if (Number.isNaN(made)) return
+  if (Number.isNaN(made)) return null
   const now = deps.now?.() ?? new Date()
   const off = made - now.getTime()
-  if (Math.abs(off) <= CLOCK_SLACK_MS) return
+  if (Math.abs(off) <= CLOCK_SLACK_MS) return null
   const clock = now.toISOString().replace(/\.\d{3}Z$/, 'Z')
-  throw new AtagentError(
-    'TimestampOff',
-    `createdAt is ${record.createdAt}, ${span(Math.abs(off))} ${off < 0 ? 'before' : 'after'} the clock (${clock}).`,
-    `Nothing was sent. For a record made now, set createdAt to ${clock} (in a shell: date -u +%Y-%m-%dT%H:%M:%SZ). If it really was made at that time, as in an import, pass --as-dated.`,
-  )
+  return {
+    message: `createdAt is ${record.createdAt}, ${span(Math.abs(off))} ${off < 0 ? 'before' : 'after'} the clock (${clock}).`,
+    hint: `Nothing was sent. For a record made now, set createdAt to ${clock} (in a shell: date -u +%Y-%m-%dT%H:%M:%SZ). If it really was made at that time, as in an import, pass --as-dated.`,
+  }
+}
+
+function checkCreatedAt(record, asDated, deps) {
+  const problem = createdAtProblem(record, asDated, deps)
+  if (problem) throw new AtagentError('TimestampOff', problem.message, problem.hint)
 }
 
 async function readCurrent(place, target) {
@@ -526,5 +531,6 @@ export async function undoEntry({ entry, ackPublic, dryRun }, deps) {
     const { collection, rkey } = parseAtUri(plan.uri)
     result = await createRecord({ collection, rkey, record: plan.record, ...common }, deps)
   }
-  return dryRun ? { wouldUndo: entry.id, ...result } : { undid: entry.id, ...result }
+  const restoreNote = !dryRun && plan.op !== 'delete' ? { validationNote: 'Skipped: restoring the previous value from the log.' } : {}
+  return dryRun ? { wouldUndo: entry.id, ...result } : { undid: entry.id, ...result, ...restoreNote }
 }

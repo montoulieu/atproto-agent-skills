@@ -1,6 +1,6 @@
 ---
 name: atproto-session
-description: Use when an atproto task needs the person's account and nobody is signed in, when a command fails with NotSignedIn, ScopeMissing, SignInExpired or SignInDenied, when deciding what permission (OAuth scope) to ask for, or when asked who is signed in, to switch accounts, or to sign out.
+description: Use when an atproto task needs the person's account and nobody is signed in, when a command fails with NotSignedIn, ScopeMissing, SignInExpired or SignInDenied, when the person is on another machine than the tool (SSH, a container), when deciding what permission (OAuth scope) to ask for, or when asked who is signed in, to switch accounts, or to sign out.
 ---
 
 # Signing in to a person's atproto account
@@ -30,6 +30,12 @@ atagent login alice.example.com --create buzz.bookhive.book --update buzz.bookhi
    If they are on another device, give them the address the command printed.
    Tell them to refuse if the page lists anything else.
 4. **Confirm with `atagent status`** before relying on it.
+
+**The person's browser is on another machine** (you run over SSH or in a
+container): the approval must come back to the machine the tool runs on, so
+the printed address alone is not enough. Before starting, ask them to forward
+a port, set `ATAGENT_CALLBACK_PORT` to it and pass `--no-open`; the steps
+are in `atagent help login`. Do not start a sign-in they cannot finish.
 
 Signing in again keeps what the account already granted, so asking for one
 more thing loses nothing. `--only` asks for exactly the new request instead.

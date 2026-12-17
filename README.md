@@ -2,7 +2,7 @@
 
 A command-line tool, local MCP server, and 22 agent skills for working on AT Protocol (Bluesky and other apps built on the same open network).
 
-**atagent 0.2.1** handles the protocol and safety work so an agent does not have to improvise: browser OAuth with narrow permissions, schema validation before every write, explicit `--public` vs. private Space separation, a local write log with `undo`, and per-app SQLite mirrors. The skills teach agents when to reach for each command and which decisions belong to the person.
+**atagent 0.2.2** handles the protocol and safety work so an agent does not have to improvise: browser OAuth with narrow permissions, schema validation before every write, explicit `--public` vs. private Space separation, a local write log with `undo`, and per-app SQLite mirrors. The skills teach agents when to reach for each command and which decisions belong to the person.
 
 ## Start with an agent
 
@@ -10,10 +10,17 @@ Install this repository as a plugin for your agent host, or point an agent strai
 
 ### Install in your agent host
 
-Requires **Node 24** or newer. In a trusted checkout of `main`, agents that follow `.agents/skills` (Codex, Gemini CLI, OpenCode) automatically discover all 22 skills with no extra install. For use across other projects, install once for your host (or see [Install for your agent host](docs/install.md) for Cursor, VS Code, Copilot CLI, and skills-only setup):
+Requires **Node 24** or newer. In a trusted checkout of `main`, agents that follow `.agents/skills` (Codex, Gemini CLI, OpenCode) automatically discover all 22 skills with no extra install. For use across other projects, install once for your host (or see [Install for your agent host](docs/install.md) for Cursor, VS Code, Copilot CLI, and skills-only setup).
+
+The commands that use `"$PWD"` install from a local copy, so clone the repository and run them from its root:
+
+```bash
+git clone https://github.com/montoulieu/atproto-agent-skills.git
+cd atproto-agent-skills
+```
 
 - **Claude Code:** `claude plugin marketplace add "$PWD" && claude plugin install atproto-agent-skills@atproto-agent-skills`
-- **OpenCode 2:** open the trusted checkout directly, or run `opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.1'`
+- **OpenCode 2:** open the trusted checkout directly, or run `opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.2'`
 - **Codex:** `codex plugin marketplace add https://github.com/montoulieu/atproto-agent-skills.git --ref main && codex plugin add atproto-agent-skills@atproto-agent-skills`
 - **Zed:** install the [dev extension or direct MCP setup](docs/install.md#zed)
 - **Gemini CLI:** `gemini extensions install "$PWD"`

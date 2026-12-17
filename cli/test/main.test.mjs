@@ -138,8 +138,11 @@ test('agent reports whether the account is a confirmed agent', async () => {
 })
 
 test('get reads a record, resolving a handle in the URI', async () => {
-  const { json } = await atagent(['get', `at://alice.test/${NOTE}/n1`])
+  const { json, stderr } = await atagent(['get', `at://alice.test/${NOTE}/n1`])
   assert.equal(json.value.text, 'hi')
+  // The fake account publishes no signing key, so nothing was checked.
+  assert.equal(json.verified, false)
+  assert.match(stderr, /^note: .*not checked/m)
 })
 
 test('describe lists the collections in a repository', async () => {
@@ -171,9 +174,50 @@ test('validate rejects a bad record and exits 1', async () => {
   assert.equal(json.valid, false)
 })
 
+test('validate checks createdAt against the clock and honours --as-dated', async () => {
+  const datedSchema = {
+    lexicon: 1,
+    id: NOTE,
+    defs: {
+      main: {
+        type: 'record',
+        key: 'tid',
+        record: {
+          type: 'object',
+          required: ['text', 'createdAt'],
+          properties: { text: { type: 'string' }, createdAt: { type: 'string', format: 'datetime' } },
+        },
+      },
+    },
+  }
+  const net = world({
+    [getRecordUrl(PDS, ALICE, 'com.atproto.lexicon.schema', NOTE)]: {
+      uri: 'x',
+      cid: 'y',
+      value: { $type: 'com.atproto.lexicon.schema', ...datedSchema },
+    },
+  })
+  const stale = await recordFile({ text: 'old', createdAt: '2020-01-01T00:00:00Z' })
+  const bad = await atagent(['validate', NOTE, stale], { net })
+  assert.equal(bad.code, 1)
+  assert.equal(bad.json.valid, false)
+  assert.match(bad.json.error, /createdAt/)
+  assert.match(bad.json.hint, /--as-dated/)
+
+  const ok = await atagent(['validate', NOTE, stale, '--as-dated'], { net })
+  assert.equal(ok.code, 0, ok.stderr)
+  assert.equal(ok.json.valid, true)
+})
+
 test('scope builds the smallest scope string for the collections named', async () => {
   const { stdout } = await atagent(['scope', '--create', 'buzz.bookhive.book', '--write', NOTE])
   assert.equal(stdout.trim(), `atproto repo:buzz.bookhive.book?action=create repo:${NOTE}`)
+})
+
+test('scope --scope adds atproto when omitted', async () => {
+  const { code, stdout } = await atagent(['scope', '--scope', 'space:*?action=read', '--broad'])
+  assert.equal(code, 0)
+  assert.equal(stdout.trim(), 'atproto space:*?action=read')
 })
 
 test('status with nobody signed in lists no accounts', async () => {

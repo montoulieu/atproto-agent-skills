@@ -135,6 +135,92 @@ test('atagent get verifies public records via sync.getRecord and refuses tampere
   assert.match(refused.stderr, /"RecordUnverified"/)
 })
 
+// A server that will not hand over a signed proof must not get its unsigned
+// answer passed off as checked.
+test('atagent get marks a record unverified, with a note, when the server gives no signed proof', async () => {
+  const kp = await Secp256k1Keypair.create()
+  const forged = { $type: 'app.bsky.feed.post', text: 'forged by the server', createdAt: '2026-12-17T00:00:00Z' }
+  const syncUrl = `${PDS}/xrpc/com.atproto.sync.getRecord?did=${encodeURIComponent(ALICE)}&collection=app.bsky.feed.post&rkey=3k1`
+  const repoUrl = `${PDS}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(ALICE)}&collection=app.bsky.feed.post&rkey=3k1`
+  const answers = {
+    '501': Response.json({ error: 'MethodNotImplemented', message: 'nope' }, { status: 501 }),
+    throws: new Error('connect ECONNRESET'),
+    '404 other': Response.json({ error: 'NotHere', message: 'nope' }, { status: 404 }),
+    '400 other': Response.json({ error: 'InvalidRequest', message: 'nope' }, { status: 400 }),
+  }
+  for (const [name, answer] of Object.entries(answers)) {
+    const net = fakeNet({
+      http: {
+        [`https://plc.test/${ALICE}`]: didDocWithKey(ALICE, PDS, kp.did()),
+        [syncUrl]: answer,
+        [repoUrl]: { uri: `at://${ALICE}/app.bsky.feed.post/3k1`, cid: 'bafyforged', value: forged },
+      },
+    })
+    const res = await runCli(['get', `at://${ALICE}/app.bsky.feed.post/3k1`], { net })
+    assert.equal(res.code, 0, name)
+    assert.equal(res.json.verified, false, name)
+    assert.equal(typeof res.json.unverifiedReason, 'string', name)
+    assert.ok(res.json.unverifiedReason.length > 0, name)
+    assert.match(res.stderr, /^note: .*not checked against .*signature/m, name)
+  }
+})
+
+test('atagent get marks a record unverified when no signing key can be had', async () => {
+  const rec = { $type: 'app.bsky.feed.post', text: 'plain', createdAt: '2026-12-17T00:00:00Z' }
+  const repoUrl = `${PDS}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(ALICE)}&collection=app.bsky.feed.post&rkey=3k1`
+  const keyless = fakeNet({
+    http: {
+      [`https://plc.test/${ALICE}`]: didDoc({ did: ALICE, pds: PDS, handle: null }),
+      [repoUrl]: { uri: `at://${ALICE}/app.bsky.feed.post/3k1`, cid: 'bafyplain', value: rec },
+    },
+  })
+  const noKey = await runCli(['get', `at://${ALICE}/app.bsky.feed.post/3k1`], { net: keyless })
+  assert.equal(noKey.code, 0)
+  assert.equal(noKey.json.verified, false)
+  assert.match(noKey.json.unverifiedReason, /signing key/)
+  assert.match(noKey.stderr, /^note: .*not checked/m)
+
+  // The DID document answers once (to find the server), then fails.
+  const kp = await Secp256k1Keypair.create()
+  let calls = 0
+  const flaky = fakeNet({
+    http: {
+      [`https://plc.test/${ALICE}`]: () => (calls++ === 0 ? Response.json(didDocWithKey(ALICE, PDS, kp.did())) : new Response('down', { status: 500 })),
+      [repoUrl]: { uri: `at://${ALICE}/app.bsky.feed.post/3k1`, cid: 'bafyplain', value: rec },
+    },
+  })
+  const noDoc = await runCli(['get', `at://${ALICE}/app.bsky.feed.post/3k1`], { net: flaky })
+  assert.equal(noDoc.code, 0)
+  assert.equal(noDoc.json.verified, false)
+  assert.match(noDoc.json.unverifiedReason, /DID document/)
+  assert.match(noDoc.stderr, /^note: .*not checked/m)
+})
+
+test('atagent agent never confirms an agent from an endorsement it could not check', async () => {
+  const kp = await Secp256k1Keypair.create()
+  const syncUrl = `${PDS}/xrpc/com.atproto.sync.getRecord?did=${encodeURIComponent(ALICE)}&collection=link.ident.endorsement&rkey=${encodeURIComponent(AGENT)}`
+  const repoUrl = `${PDS}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(ALICE)}&collection=link.ident.endorsement&rkey=${encodeURIComponent(AGENT)}`
+  const agentDoc = { ...didDoc({ did: AGENT, pds: PDS, handle: null }), alsoKnownAs: [`https://ident.link/agent-of/${ALICE}`] }
+  const forged = { uri: `at://${ALICE}/link.ident.endorsement/${AGENT}`, cid: 'bafyforged', value: { $type: 'link.ident.endorsement', agent: AGENT } }
+  for (const answer of [Response.json({ error: 'MethodNotImplemented' }, { status: 501 }), new Error('connect ECONNRESET')]) {
+    const res = await runCli(['agent', AGENT], {
+      net: fakeNet({
+        http: {
+          [`https://plc.test/${AGENT}`]: agentDoc,
+          [`https://plc.test/${ALICE}`]: didDocWithKey(ALICE, PDS, kp.did()),
+          [syncUrl]: answer,
+          [repoUrl]: forged,
+        },
+      }),
+    })
+    assert.equal(res.code, 0)
+    assert.equal(res.json.isAgent, false)
+    assert.equal(res.json.principals[0].status, 'unverified')
+    assert.match(res.json.principals[0].reason, /could not be checked against .*signature/)
+    assert.equal(res.json.principals[0].verified, undefined)
+  }
+})
+
 test('atagent agent verifies owner endorsement signatures and rejects forged proofs', async () => {
   const kp = await Secp256k1Keypair.create()
   const endorsement = { $type: 'link.ident.endorsement', agent: AGENT }

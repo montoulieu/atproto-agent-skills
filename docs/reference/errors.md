@@ -45,6 +45,7 @@ question to put to the person. Three rules cover most codes:
 | `BlobMismatch` | [Do not trust it](#do-not-trust-it) |
 | `BreakingChange` | [From the other commands](#from-the-other-commands) |
 | `BroadScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `CallbackPortBusy` | [Needs the person](#needs-the-person) |
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
 | `CollectionTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -269,9 +270,13 @@ question to put to the person. Three rules cover most codes:
                          weeks). The hint has the login to repeat.
   WrongAccount           the browser approved a different account than the
                          one asked for. Nothing was kept. Ask which is meant.
-  KeychainUnavailable    the OS keychain could not be reached or the master key
-                         did not decrypt stored grants. Unlock the keychain or
-                         sign in again.
+  KeychainUnavailable    the OS keychain was locked, did not answer in time,
+                         or its key did not open the stored sign-ins. The
+                         sign-in has not expired: ask the person to unlock
+                         the keychain, then run the command again.
+  CallbackPortBusy       login cannot listen on ATAGENT_CALLBACK_PORT: the
+                         port is in use. Free it, or pick another port and
+                         forward that one.
 ```
 
 ## About a Space

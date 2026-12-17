@@ -536,7 +536,11 @@ export async function listSpaces({ session }) {
       if (spaceScopeAllows(session.scope, session.did, { ...where, action: 'read_self' })) add(where, 'server')
     }
   }
-  return { spaces: [...found.values()].sort((a, b) => (a.space < b.space ? -1 : 1)) }
+  const ownOnly = filters.length > 0 && filters.every((f) => f.spaceDid === session.did) && named.every((n) => n.authority === session.did)
+  const note = ownOnly
+    ? 'This sign-in covers only your own Spaces. Spaces shared by others are not listed unless the grant covers them (--authority "*" or their Space address).'
+    : undefined
+  return { spaces: [...found.values()].sort((a, b) => (a.space < b.space ? -1 : 1)), ...(note ? { note } : {}) }
 }
 
 async function memberList(session, where) {
