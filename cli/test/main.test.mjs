@@ -619,6 +619,17 @@ test('a word too many is an error, not something dropped', async () => {
   assert.equal((await atagent(['status', 'extra'])).code, 2)
 })
 
+test('a command that takes no words says so, not "at most 0 words"', async () => {
+  for (const [args, name] of [[['status', 'extra'], 'status'], [['log', 'extra'], 'log'], [['space', 'ls', 'extra'], 'space ls']]) {
+    const res = await atagent(args)
+    assert.equal(res.code, 2, args.join(' '))
+    assert.doesNotMatch(res.stderr, /at most 0/, args.join(' '))
+    assert.ok(res.stderr.includes(`"atagent ${name}" takes no words after its name`), res.stderr)
+  }
+  assert.match((await atagent(['whois', 'a', 'b'])).stderr, /"atagent whois" takes at most 1 word after its name/)
+  assert.match((await atagent(['space', 'show', 'a', 'b'])).stderr, /"atagent space show" takes at most 1 word after its name/)
+})
+
 test('--version is not obeyed in the middle of another command', async () => {
   const session = fakeSession()
   const res = await atagent(['delete', `at://${ALICE}/${NOTE}/one`, '--public', '--version'], { session })

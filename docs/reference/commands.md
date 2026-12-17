@@ -450,8 +450,8 @@ Calling an app's own API as the person (a timeline, a search that needs a
 sign-in, a private setting):
   --rpc METHOD        one method, such as app.example.feed.getThings. Repeat
                       for more.
-  --aud DID#ID        the one service those methods may be sent to. "atagent
-                      app <name>" and "atagent whois <did>" show services.
+  --aud DID#ID        the one service those methods may be sent to.
+                      "atagent whois <did>" shows the services a DID names.
   The call itself is then: atagent call query METHOD --proxy DID#ID
   --blob TYPE         upload files of that kind: image/*, image/png, video/mp4
 
@@ -484,9 +484,13 @@ the approval address on stderr, opens it in the browser on this machine, and
 WAITS until the person approves or refuses (5 minutes unless --timeout).
 
 So: run it in the background, tell the person what they are approving and that
-a browser tab has opened (give them the address if they are on another
-device), and wait for it to finish. Never sign in for them, and never read or
-ask for a password.
+a browser tab has opened, and wait for it to finish. Never sign in for them,
+and never read or ask for a password.
+
+The person approves in a browser on the same computer the tool runs on. At
+the end the approval page sends the browser back to http://127.0.0.1:<port>,
+which only this computer can open, so the address does not work from a phone
+or another computer.
 
   --create/--update/--delete/--write NSID   what to ask for, per collection
   --space ...      ask for private data in a Space instead; the flags above

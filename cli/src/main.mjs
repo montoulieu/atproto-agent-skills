@@ -67,7 +67,11 @@ function checkShape(command, args, flags, mod) {
     : mod ? moduleMax(mod, args) : MAX_ARGS[command]
   if (max !== undefined && args.length > max) {
     const extra = args.slice(max).join(' ')
-    throw new UsageError(`"atagent ${command}" takes at most ${max} ${max === 1 ? 'word' : 'words'} after its name, so it does one thing at a time. Left over: ${extra}`)
+    // A limit set per subcommand counts the words after the subcommand.
+    const bySub = command === 'space' || (command === 'log' && args[0] === 'forget') || typeof mod?.maxArgs === 'object'
+    const [name, words] = bySub ? [`${command} ${args[0]}`, max - 1] : [command, max]
+    const takes = words === 0 ? 'takes no words' : `takes at most ${words} ${words === 1 ? 'word' : 'words'}`
+    throw new UsageError(`"atagent ${name}" ${takes} after its name, so it does one thing at a time. Left over: ${extra}`)
   }
   if (flags.timeout !== undefined && !(Number(flags.timeout) > 0)) throw new UsageError(`--timeout takes a number of seconds above zero, not: ${flags.timeout}`)
   if ((command === 'put' || command === 'delete') && flags.space !== undefined) {

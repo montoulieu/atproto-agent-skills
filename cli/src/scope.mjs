@@ -220,7 +220,7 @@ export const isServiceRef = (text) => typeof text === 'string' && SERVICE.test(t
 
 export function rpcScopes({ methods = [], aud }) {
   if (!isServiceRef(aud)) {
-    throw new AtagentError('Usage', '--rpc needs --aud: the one service the method may be sent to.', 'A service is a DID and a service id, such as did:web:api.example.com#example_appview. "atagent app <name>" and "atagent whois <did>" show them.')
+    throw new AtagentError('Usage', '--rpc needs --aud: the one service the method may be sent to.', 'A service is a DID and a service id, such as did:web:api.example.com#example_appview. "atagent whois <did>" shows the services a DID names.')
   }
   return methods.map((nsid) => {
     if (!isNsid(nsid)) throw new AtagentError('Usage', `Not a method name: ${nsid}`, 'A method is a name like app.example.feed.getThings.')
