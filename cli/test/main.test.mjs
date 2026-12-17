@@ -1032,3 +1032,77 @@ test('a server that says the sign-in does not cover a call gets a hint to ask th
   assert.match(res.error.hint, /ask the person/i)
   assert.match(res.error.hint, /atagent login/)
 })
+
+// --- a schema is published with "atagent schema publish", and taking one
+// back needs the person's yes ---
+
+const SCHEMA = 'com.atproto.lexicon.schema'
+const schemaUri = `at://${ALICE}/${SCHEMA}/${NOTE}`
+
+test('create and put refuse a schema record and point to schema publish, whatever the flags', async () => {
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  const file = await recordFile(noteSchema)
+  const around = ['--no-validate', '--bulk', '--confirm']
+  for (const args of [
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE],
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE, ...around],
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE, '--dry-run'],
+    ['create', 'COM.ATPROTO.lexicon.schema', file, '--public', '--rkey', NOTE],
+    ['create', SCHEMA, file, '--space', SPACE_URI.split('/').slice(0, 4).join('/')],
+    ['put', schemaUri, file, '--public'],
+    ['put', schemaUri, file, '--public', ...around],
+    ['put', `at://alice.test/${SCHEMA}/${NOTE}`, file, '--public'],
+  ]) {
+    const res = await atagent(args, { session })
+    assert.equal(res.code, 1, `${args.join(' ')}: ${res.stderr}`)
+    assert.equal(res.error.error, 'UseSchemaPublish', args.join(' '))
+    assert.ok(res.error.hint.includes('atagent schema publish <file> --as <who> --confirm'), res.error.hint)
+    assert.match(res.error.hint, /DNS/)
+    assert.match(res.error.hint, /break/)
+  }
+  assert.equal(session.calls.length, 0)
+})
+
+test('undoing a write to a published schema needs --confirm as well as --public', async () => {
+  const value = { $type: SCHEMA, ...noteSchema }
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  session.db.set(NOTE, value)
+  const cid = `cid-${JSON.stringify(value).length}`
+  const { home, ids } = await logWith([
+    [{ op: 'create', as: ALICE, uri: schemaUri, cid }, '2026-12-16T10:00:00Z'],
+    [{ op: 'update', as: ALICE, uri: schemaUri, cid, prev: { cid: 'cid-old', value } }, '2026-12-16T10:00:00Z'],
+  ])
+  for (const id of ids) {
+    const refused = await atagent(['undo', id, '--public'], { session, home })
+    assert.equal(refused.code, 1)
+    assert.equal(refused.error.error, 'ConfirmNeeded')
+    assert.match(refused.error.message, /published schema/)
+    assert.match(refused.error.hint, /Apps may rely on it/)
+    assert.match(refused.error.hint, /--public --confirm/)
+  }
+  assert.equal(session.calls.length, 0)
+  const looked = await atagent(['undo', ids[0], '--public', '--dry-run'], { session, home })
+  assert.equal(looked.code, 0, looked.stderr)
+  assert.equal(session.db.size, 1)
+  const done = await atagent(['undo', ids[0], '--public', '--confirm'], { session, home })
+  assert.equal(done.code, 0, done.stderr)
+  assert.equal(session.db.size, 0)
+})
+
+test('deleting a published schema needs --confirm as well as --public', async () => {
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  session.db.set(NOTE, { $type: SCHEMA, ...noteSchema })
+  const refused = await atagent(['delete', schemaUri, '--public'], { session })
+  assert.equal(refused.error.error, 'ConfirmNeeded')
+  assert.match(refused.error.hint, /Apps may rely on it/)
+  assert.equal(session.calls.length, 0)
+  const done = await atagent(['delete', schemaUri, '--public', '--confirm'], { session })
+  assert.equal(done.code, 0, done.stderr)
+  assert.equal(session.db.size, 0)
+})
+
+test('an ordinary record is deleted and undone with --public alone, as before', async () => {
+  const session = fakeSession()
+  const made = await atagent(['create', NOTE, await recordFile({ text: 'x' }), '--public'], { session })
+  assert.equal((await atagent(['undo', made.json.logId, '--public'], { session, home: made.home })).code, 0)
+})

@@ -369,6 +369,10 @@ With --space the result also has "space", and in a Space someone else owns:
 Do not invent values for required fields you do not have (an id from an app's
 catalogue, for example). Ask the person or leave the write undone.
 
+A schema (com.atproto.lexicon.schema) is not written here, with any flags:
+"atagent schema publish" checks DNS and refuses a breaking change
+(UseSchemaPublish).
+
 ${WRITE_ERRORS}
   RecordExists           a different record already has this key
   TimestampOff           createdAt is far from the clock. Nothing was sent.
@@ -404,12 +408,15 @@ member can change only their own records.
                  in a Space is checked just before, which is all a Space
                  allows.
 
+A schema (com.atproto.lexicon.schema) is changed only with "atagent schema
+publish" (UseSchemaPublish).
+
 ${WRITE_ERRORS}
   RecordNotFound         there is no record at that address
   NotYourRepo            the record belongs to another account`,
 
   delete: `atagent delete <address> [--public] [--as WHO] [--dry-run]
-               [--if-cid CID] [--bulk]
+               [--if-cid CID] [--bulk] [--confirm]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
 log for 14 days, so "atagent undo" can put it back. Deleting does not recall
@@ -420,6 +427,9 @@ A public record (at://...) needs --public. A record in a Space
 own records, and members who already read one may have kept it.
 One record a command. --if-cid CID deletes only if the record is still at
 that version (see "atagent help put").
+
+Deleting a published schema (com.atproto.lexicon.schema) also needs
+--confirm (ConfirmNeeded): apps may rely on it. Get the person's yes first.
 
 ${WRITE_ERRORS}`,
 
@@ -458,7 +468,7 @@ writes can never be undone, so it needs --confirm: tell the person first.
 Prints { dropped, ids }: how many values were dropped, and from which
 entries. It covers every account in this machine's log.`,
 
-  undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk]
+  undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk] [--confirm]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
@@ -468,6 +478,10 @@ not. An undo is a write too: it is logged, and it counts toward 100 changes
 in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
+
+Undoing a write to a published schema (com.atproto.lexicon.schema) also
+needs --confirm (ConfirmNeeded): it withdraws or changes a schema that apps
+may rely on. Get the person's yes first.
 
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
@@ -886,6 +900,10 @@ Nothing was sent: fix what you gave and run it again
   UseGuardedWrite        "atagent call" does not write, import or clear
                          records. Use create, put or delete, which check,
                          read back and log.
+  UseSchemaPublish       create and put do not write a schema
+                         (com.atproto.lexicon.schema). Use "atagent schema
+                         publish <file> --as <who> --confirm": it checks
+                         DNS and refuses a change that breaks the schema.
   InvalidRecordKey       the record key is not a valid key, or not the kind
                          the schema asks for. The hint says which to use.
   InvalidScope           --scope has a permission the protocol does not
@@ -946,9 +964,9 @@ Needs the person
                          uploads, raw calls and changes to a Space. Stop
                          and tell the person what was written. --bulk only
                          if they want the rest done.
-  ConfirmNeeded          the step deletes, takes access away, or cannot be
-                         checked or undone. Make sure the person wants it,
-                         then pass --confirm.
+  ConfirmNeeded          the step deletes, takes access away, withdraws a
+                         published schema, or cannot be checked or undone.
+                         Make sure the person wants it, then pass --confirm.
   NotSignedIn            nobody is signed in, or not as that account. See
                          "atagent status", then "atagent login".
   AccountAmbiguous       more than one account is signed in. Use the one

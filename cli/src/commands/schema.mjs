@@ -400,7 +400,7 @@ async function publish([file], flags, ctx) {
     readableBy: 'anyone',
     note: `Anyone can now read this schema (atagent lex ${doc.id}), and apps may start relying on it. From now on ${doc.id} can only change in ways that break nothing; a new shape needs a new name.`,
     ...(result.logId
-      ? { undo: `atagent undo ${result.logId} --public takes this version back${current ? '' : ' (that needs delete permission)'}. Anyone who has read it may keep a copy.` }
+      ? { undo: `atagent undo ${result.logId} --public --confirm takes this version back${current ? '' : ' (that needs delete permission)'}, with the person's yes: apps may rely on it. Anyone who has read it may keep a copy.` }
       : {}),
   })
   return 0
@@ -483,8 +483,9 @@ publish  writes the schema to the signed-in account's public repository, as
          sent unless: check finds no errors (SchemaInvalid), DNS names this
          account (DnsNotSet, with the record to add), and a new version
          breaks nothing published (BreakingChange). Then it is written like
-         any record: checked, read back and logged. "atagent undo" takes it
-         back, but anyone who read it may keep a copy.
+         any record: checked, read back and logged. "atagent undo ...
+         --public --confirm" takes it back, but anyone who read it may keep
+         a copy. create and put do not write schemas (UseSchemaPublish).
   --confirm       the person's yes. A schema is public and lasting: anyone
                   can read it, apps may rely on it, and the name is bound to
                   it for good. --public alone is not enough. Tell the person

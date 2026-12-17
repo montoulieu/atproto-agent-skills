@@ -138,6 +138,7 @@ question to put to the person. Three rules cover most codes:
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `Usage` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseGuardedWrite` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `UseSchemaPublish` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseSpaceCommand` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `WriteBudget` | [Needs the person](#needs-the-person) |
 | `WriteNotApplied` | [A write that was sent](#a-write-that-was-sent) |
@@ -177,6 +178,10 @@ question to put to the person. Three rules cover most codes:
   UseGuardedWrite        "atagent call" does not write, import or clear
                          records. Use create, put or delete, which check,
                          read back and log.
+  UseSchemaPublish       create and put do not write a schema
+                         (com.atproto.lexicon.schema). Use "atagent schema
+                         publish <file> --as <who> --confirm": it checks
+                         DNS and refuses a change that breaks the schema.
   InvalidRecordKey       the record key is not a valid key, or not the kind
                          the schema asks for. The hint says which to use.
   InvalidScope           --scope has a permission the protocol does not
@@ -240,9 +245,9 @@ question to put to the person. Three rules cover most codes:
                          uploads, raw calls and changes to a Space. Stop
                          and tell the person what was written. --bulk only
                          if they want the rest done.
-  ConfirmNeeded          the step deletes, takes access away, or cannot be
-                         checked or undone. Make sure the person wants it,
-                         then pass --confirm.
+  ConfirmNeeded          the step deletes, takes access away, withdraws a
+                         published schema, or cannot be checked or undone.
+                         Make sure the person wants it, then pass --confirm.
   NotSignedIn            nobody is signed in, or not as that account. See
                          "atagent status", then "atagent login".
   AccountAmbiguous       more than one account is signed in. Use the one

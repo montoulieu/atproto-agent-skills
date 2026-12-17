@@ -224,6 +224,47 @@ function spaceUndoHint(entry) {
   }
 }
 
+// A schema (a com.atproto.lexicon.schema record) is published only with
+// "atagent schema publish", which checks DNS and refuses a breaking change.
+// Taking one back can break the apps that rely on it, so that needs a yes.
+const SCHEMA_COLLECTION = 'com.atproto.lexicon.schema'
+const isSchemaCollection = (collection) => typeof collection === 'string' && collection.toLowerCase() === SCHEMA_COLLECTION
+
+// The collection a record address names. A malformed address is reported
+// where it is used, as before.
+function collectionIn(uri) {
+  try {
+    return isSpaceUri(uri) ? parseSpaceUri(uri).collection : parseAtUri(uri).collection
+  } catch {
+    return undefined
+  }
+}
+
+function refuseSchemaWrite(collection) {
+  if (!isSchemaCollection(collection)) return
+  throw new AtagentError(
+    'UseSchemaPublish',
+    `A schema (a ${SCHEMA_COLLECTION} record) is not written with create or put.`,
+    'Nothing was sent. Publish it with: atagent schema publish <file> --as <who> --confirm. That checks that DNS names this account as the publisher of the name, and refuses a version that would break the published one; create and put check neither.',
+  )
+}
+
+// message: what the step does to the schema, for the person to decide on.
+function refuseSchemaTakeBack(uri, message, flags) {
+  if (!isSchemaCollection(collectionIn(uri)) || flags.confirm || flags['dry-run']) return
+  throw new AtagentError(
+    'ConfirmNeeded',
+    message,
+    'Apps may rely on it: records written to it can stop checking, and code built on it can break. Anyone who read it may keep a copy. Make sure the person wants this, then run it again with --public --confirm.',
+  )
+}
+
+const undoSchemaMessage = (entry) =>
+  ({
+    create: `Undoing ${entry.id} withdraws the published schema at ${entry.uri}.`,
+    update: `Undoing ${entry.id} puts back an earlier version of the published schema at ${entry.uri}.`,
+  })[entry.op] ?? `Undoing ${entry.id} publishes the schema at ${entry.uri} again, without the checks "atagent schema publish" makes.`
+
 async function readJsonInput(source, io) {
   if (!source) throw new UsageError('Give the record as a file path, or "-" to read it from standard input.')
   let text
@@ -572,6 +613,7 @@ export async function run(argv, io = {}) {
       case 'create': {
         const [collection, source] = args
         if (!isNsid(collection)) throw new UsageError('Usage: atagent create <collection> <file|-> --public   or   --space <space>')
+        refuseSchemaWrite(collection)
         const record = await readJsonInput(source, io)
         const session = await getSession(flags.as).catch((err) => {
           if (flags['dry-run'] && err?.code === 'NotSignedIn') {
@@ -593,6 +635,7 @@ export async function run(argv, io = {}) {
       case 'put': {
         const [uri, source] = args
         if (!uri) throw new UsageError('Usage: atagent put <at-uri> <file|-> --public')
+        refuseSchemaWrite(collectionIn(uri))
         const record = await readJsonInput(source, io)
         const session = await getSession(flags.as)
         await withinBudget(session)
@@ -603,6 +646,7 @@ export async function run(argv, io = {}) {
 
       case 'delete': {
         if (!args[0]) throw new UsageError('Usage: atagent delete <at-uri> --public')
+        refuseSchemaTakeBack(args[0], `Deleting ${args[0]} withdraws a published schema.`, flags)
         const session = await getSession(flags.as)
         await withinBudget(session)
         const deps = await writeDeps(session, [])
@@ -629,6 +673,7 @@ export async function run(argv, io = {}) {
         if (!entry) throw new AtagentError('NoSuchLogEntry', `There is no log entry ${args[0]}.`, 'List them: atagent log')
         if (entry.op === 'call') throw new AtagentError('CannotUndo', 'A raw call cannot be undone by this tool.')
         if (entry.op === 'space') throw new AtagentError('CannotUndo', 'A change to a Space is not undone automatically, because it changes who can read what.', spaceUndoHint(entry))
+        refuseSchemaTakeBack(entry.uri, undoSchemaMessage(entry), flags)
         const session = await getSession(flags.as ?? entry.as)
         await withinBudget(session)
         const deps = await writeDeps(session, [])

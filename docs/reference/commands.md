@@ -606,6 +606,10 @@ With --space the result also has "space", and in a Space someone else owns:
 Do not invent values for required fields you do not have (an id from an app's
 catalogue, for example). Ask the person or leave the write undone.
 
+A schema (com.atproto.lexicon.schema) is not written here, with any flags:
+"atagent schema publish" checks DNS and refuses a breaking change
+(UseSchemaPublish).
+
 Errors
   PublicNotAcknowledged  the write is public and --public is missing. Nothing
                          was sent. (For a private record: --space.)
@@ -669,6 +673,9 @@ member can change only their own records.
                  in a Space is checked just before, which is all a Space
                  allows.
 
+A schema (com.atproto.lexicon.schema) is changed only with "atagent schema
+publish" (UseSchemaPublish).
+
 Errors
   PublicNotAcknowledged  the write is public and --public is missing. Nothing
                          was sent. (For a private record: --space.)
@@ -702,7 +709,7 @@ Errors
 
 ```text
 atagent delete <address> [--public] [--as WHO] [--dry-run]
-               [--if-cid CID] [--bulk]
+               [--if-cid CID] [--bulk] [--confirm]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
 log for 14 days, so "atagent undo" can put it back. Deleting does not recall
@@ -713,6 +720,9 @@ A public record (at://...) needs --public. A record in a Space
 own records, and members who already read one may have kept it.
 One record a command. --if-cid CID deletes only if the record is still at
 that version (see "atagent help put").
+
+Deleting a published schema (com.atproto.lexicon.schema) also needs
+--confirm (ConfirmNeeded): apps may rely on it. Get the person's yes first.
 
 Errors
   PublicNotAcknowledged  the write is public and --public is missing. Nothing
@@ -785,7 +795,7 @@ entries. It covers every account in this machine's log.
 `atagent help undo`
 
 ```text
-atagent undo <log-id> [--public] [--dry-run] [--bulk]
+atagent undo <log-id> [--public] [--dry-run] [--bulk] [--confirm]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
@@ -795,6 +805,10 @@ not. An undo is a write too: it is logged, and it counts toward 100 changes
 in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
+
+Undoing a write to a published schema (com.atproto.lexicon.schema) also
+needs --confirm (ConfirmNeeded): it withdraws or changes a schema that apps
+may rely on. Get the person's yes first.
 
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
@@ -1764,8 +1778,9 @@ publish  writes the schema to the signed-in account's public repository, as
          sent unless: check finds no errors (SchemaInvalid), DNS names this
          account (DnsNotSet, with the record to add), and a new version
          breaks nothing published (BreakingChange). Then it is written like
-         any record: checked, read back and logged. "atagent undo" takes it
-         back, but anyone who read it may keep a copy.
+         any record: checked, read back and logged. "atagent undo ...
+         --public --confirm" takes it back, but anyone who read it may keep
+         a copy. create and put do not write schemas (UseSchemaPublish).
   --confirm       the person's yes. A schema is public and lasting: anyone
                   can read it, apps may rely on it, and the name is bound to
                   it for good. --public alone is not enough. Tell the person

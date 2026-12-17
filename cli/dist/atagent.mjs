@@ -40683,6 +40683,10 @@ With --space the result also has "space", and in a Space someone else owns:
 Do not invent values for required fields you do not have (an id from an app's
 catalogue, for example). Ask the person or leave the write undone.
 
+A schema (com.atproto.lexicon.schema) is not written here, with any flags:
+"atagent schema publish" checks DNS and refuses a breaking change
+(UseSchemaPublish).
+
 ${WRITE_ERRORS}
   RecordExists           a different record already has this key
   TimestampOff           createdAt is far from the clock. Nothing was sent.
@@ -40717,11 +40721,14 @@ member can change only their own records.
                  in a Space is checked just before, which is all a Space
                  allows.
 
+A schema (com.atproto.lexicon.schema) is changed only with "atagent schema
+publish" (UseSchemaPublish).
+
 ${WRITE_ERRORS}
   RecordNotFound         there is no record at that address
   NotYourRepo            the record belongs to another account`,
       delete: `atagent delete <address> [--public] [--as WHO] [--dry-run]
-               [--if-cid CID] [--bulk]
+               [--if-cid CID] [--bulk] [--confirm]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
 log for 14 days, so "atagent undo" can put it back. Deleting does not recall
@@ -40732,6 +40739,9 @@ A public record (at://...) needs --public. A record in a Space
 own records, and members who already read one may have kept it.
 One record a command. --if-cid CID deletes only if the record is still at
 that version (see "atagent help put").
+
+Deleting a published schema (com.atproto.lexicon.schema) also needs
+--confirm (ConfirmNeeded): apps may rely on it. Get the person's yes first.
 
 ${WRITE_ERRORS}`,
       log: `atagent log [--since 7d|12h|DATE] [--as WHO] [--values]
@@ -40768,7 +40778,7 @@ older than a span. The entries stay, with "dropped": "forgotten". Those
 writes can never be undone, so it needs --confirm: tell the person first.
 Prints { dropped, ids }: how many values were dropped, and from which
 entries. It covers every account in this machine's log.`,
-      undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk]
+      undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk] [--confirm]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
@@ -40778,6 +40788,10 @@ not. An undo is a write too: it is logged, and it counts toward 100 changes
 in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
+
+Undoing a write to a published schema (com.atproto.lexicon.schema) also
+needs --confirm (ConfirmNeeded): it withdraws or changes a schema that apps
+may rely on. Get the person's yes first.
 
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
@@ -41186,6 +41200,10 @@ Nothing was sent: fix what you gave and run it again
   UseGuardedWrite        "atagent call" does not write, import or clear
                          records. Use create, put or delete, which check,
                          read back and log.
+  UseSchemaPublish       create and put do not write a schema
+                         (com.atproto.lexicon.schema). Use "atagent schema
+                         publish <file> --as <who> --confirm": it checks
+                         DNS and refuses a change that breaks the schema.
   InvalidRecordKey       the record key is not a valid key, or not the kind
                          the schema asks for. The hint says which to use.
   InvalidScope           --scope has a permission the protocol does not
@@ -41246,9 +41264,9 @@ Needs the person
                          uploads, raw calls and changes to a Space. Stop
                          and tell the person what was written. --bulk only
                          if they want the rest done.
-  ConfirmNeeded          the step deletes, takes access away, or cannot be
-                         checked or undone. Make sure the person wants it,
-                         then pass --confirm.
+  ConfirmNeeded          the step deletes, takes access away, withdraws a
+                         published schema, or cannot be checked or undone.
+                         Make sure the person wants it, then pass --confirm.
   NotSignedIn            nobody is signed in, or not as that account. See
                          "atagent status", then "atagent login".
   AccountAmbiguous       more than one account is signed in. Use the one
@@ -43829,7 +43847,7 @@ async function publish([file2], flags, ctx) {
     ...style,
     readableBy: "anyone",
     note: `Anyone can now read this schema (atagent lex ${doc.id}), and apps may start relying on it. From now on ${doc.id} can only change in ways that break nothing; a new shape needs a new name.`,
-    ...result.logId ? { undo: `atagent undo ${result.logId} --public takes this version back${current ? "" : " (that needs delete permission)"}. Anyone who has read it may keep a copy.` } : {}
+    ...result.logId ? { undo: `atagent undo ${result.logId} --public --confirm takes this version back${current ? "" : " (that needs delete permission)"}, with the person's yes: apps may rely on it. Anyone who has read it may keep a copy.` } : {}
   });
   return 0;
 }
@@ -43964,8 +43982,9 @@ publish  writes the schema to the signed-in account's public repository, as
          sent unless: check finds no errors (SchemaInvalid), DNS names this
          account (DnsNotSet, with the record to add), and a new version
          breaks nothing published (BreakingChange). Then it is written like
-         any record: checked, read back and logged. "atagent undo" takes it
-         back, but anyone who read it may keep a copy.
+         any record: checked, read back and logged. "atagent undo ...
+         --public --confirm" takes it back, but anyone who read it may keep
+         a copy. create and put do not write schemas (UseSchemaPublish).
   --confirm       the person's yes. A schema is public and lasting: anyone
                   can read it, apps may rely on it, and the name is bound to
                   it for good. --public alone is not enough. Tell the person
@@ -134677,6 +134696,29 @@ function spaceUndoHint(entry) {
       return "A deleted Space cannot be brought back.";
   }
 }
+function collectionIn(uri2) {
+  try {
+    return isSpaceUri2(uri2) ? parseSpaceUri(uri2).collection : parseAtUri(uri2).collection;
+  } catch {
+    return void 0;
+  }
+}
+function refuseSchemaWrite(collection) {
+  if (!isSchemaCollection(collection)) return;
+  throw new AtagentError(
+    "UseSchemaPublish",
+    `A schema (a ${SCHEMA_COLLECTION4} record) is not written with create or put.`,
+    "Nothing was sent. Publish it with: atagent schema publish <file> --as <who> --confirm. That checks that DNS names this account as the publisher of the name, and refuses a version that would break the published one; create and put check neither."
+  );
+}
+function refuseSchemaTakeBack(uri2, message2, flags) {
+  if (!isSchemaCollection(collectionIn(uri2)) || flags.confirm || flags["dry-run"]) return;
+  throw new AtagentError(
+    "ConfirmNeeded",
+    message2,
+    "Apps may rely on it: records written to it can stop checking, and code built on it can break. Anyone who read it may keep a copy. Make sure the person wants this, then run it again with --public --confirm."
+  );
+}
 async function readJsonInput(source, io) {
   if (!source) throw new UsageError('Give the record as a file path, or "-" to read it from standard input.');
   let text;
@@ -134991,6 +135033,7 @@ Waiting for approval...
       case "create": {
         const [collection, source] = args;
         if (!isNsid(collection)) throw new UsageError("Usage: atagent create <collection> <file|-> --public   or   --space <space>");
+        refuseSchemaWrite(collection);
         const record4 = await readJsonInput(source, io);
         const session = await getSession(flags.as).catch((err) => {
           if (flags["dry-run"] && err?.code === "NotSignedIn") {
@@ -135011,6 +135054,7 @@ Waiting for approval...
       case "put": {
         const [uri2, source] = args;
         if (!uri2) throw new UsageError("Usage: atagent put <at-uri> <file|-> --public");
+        refuseSchemaWrite(collectionIn(uri2));
         const record4 = await readJsonInput(source, io);
         const session = await getSession(flags.as);
         await withinBudget(session);
@@ -135020,6 +135064,7 @@ Waiting for approval...
       }
       case "delete": {
         if (!args[0]) throw new UsageError("Usage: atagent delete <at-uri> --public");
+        refuseSchemaTakeBack(args[0], `Deleting ${args[0]} withdraws a published schema.`, flags);
         const session = await getSession(flags.as);
         await withinBudget(session);
         const deps = await writeDeps(session, []);
@@ -135045,6 +135090,7 @@ ${LOG_FORGET_USAGE}`);
         if (!entry) throw new AtagentError("NoSuchLogEntry", `There is no log entry ${args[0]}.`, "List them: atagent log");
         if (entry.op === "call") throw new AtagentError("CannotUndo", "A raw call cannot be undone by this tool.");
         if (entry.op === "space") throw new AtagentError("CannotUndo", "A change to a Space is not undone automatically, because it changes who can read what.", spaceUndoHint(entry));
+        refuseSchemaTakeBack(entry.uri, undoSchemaMessage(entry), flags);
         const session = await getSession(flags.as ?? entry.as);
         await withinBudget(session);
         const deps = await writeDeps(session, []);
@@ -135282,7 +135328,7 @@ Run "atagent help" for the list of commands.
     store?.close();
   }
 }
-var VERSION, WRITE_BUDGET, WRITE_WINDOW_MS, SERVER_HINTS, MAX_ARGS, BLOB_USAGE, MAX_BLOB_BYTES2, MEDIA_TYPES, SPACE_MAX_ARGS, LOG_FORGET_USAGE, HAS_DRY_RUN, NETWORK_CODES, SPACE_ONLY_FLAGS, SPACE_USAGE, SCOPE_FLAGS;
+var VERSION, WRITE_BUDGET, WRITE_WINDOW_MS, SERVER_HINTS, MAX_ARGS, BLOB_USAGE, MAX_BLOB_BYTES2, MEDIA_TYPES, SPACE_MAX_ARGS, LOG_FORGET_USAGE, HAS_DRY_RUN, NETWORK_CODES, SPACE_ONLY_FLAGS, SPACE_USAGE, SCOPE_FLAGS, SCHEMA_COLLECTION4, isSchemaCollection, undoSchemaMessage;
 var init_main = __esm({
   "src/main.mjs"() {
     init_net();
@@ -135335,6 +135381,12 @@ var init_main = __esm({
   policy <space> --members|--personal
   delete <space> --confirm`;
     SCOPE_FLAGS = ["create", "update", "delete", "write", "space", "rpc", "aud", "blob", ...SPACE_ONLY_FLAGS];
+    SCHEMA_COLLECTION4 = "com.atproto.lexicon.schema";
+    isSchemaCollection = (collection) => typeof collection === "string" && collection.toLowerCase() === SCHEMA_COLLECTION4;
+    undoSchemaMessage = (entry) => ({
+      create: `Undoing ${entry.id} withdraws the published schema at ${entry.uri}.`,
+      update: `Undoing ${entry.id} puts back an earlier version of the published schema at ${entry.uri}.`
+    })[entry.op] ?? `Undoing ${entry.id} publishes the schema at ${entry.uri} again, without the checks "atagent schema publish" makes.`;
   }
 });
 
