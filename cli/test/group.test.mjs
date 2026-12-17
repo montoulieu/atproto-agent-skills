@@ -9,6 +9,7 @@ import { openStore } from '../src/store.mjs'
 import { appendEntry, readEntries } from '../src/journal.mjs'
 import { command as groupCommand } from '../src/commands/group.mjs'
 import { TOPICS } from '../src/help.mjs'
+import { AtagentError } from '../src/errors.mjs'
 import { fakeNet, didDoc, getRecordUrl } from './helpers.mjs'
 
 const ALICE = 'did:plc:alice111'
@@ -146,6 +147,27 @@ test('group show falls back to the public view when the sign-in does not cover i
   const asked = await atagent(['group', 'show', GROUP, '--as', 'alice.test'], { session })
   assert.equal(asked.error.error, 'ScopeMissing')
   assert.match(asked.error.hint, /atagent login alice\.test --scope "atproto rpc:org\.atgrp\.internal\.getGroup\?aud=did:web:groups\.test%23atgrp"/)
+})
+
+test('group show with several accounts or a sign-in that ran out shows the public view and says why', async () => {
+  for (const [code, words] of [
+    ['AccountAmbiguous', /--as/],
+    ['SignInExpired', /run out.*atagent login/s],
+  ]) {
+    const out = []
+    const err = []
+    const failing = async () => {
+      const e = new AtagentError(code, 'no', 'Ask the person to approve again: atagent login alice.test')
+      throw e
+    }
+    const exit = await run(['group', 'show', GROUP], { env: { ATAGENT_HOME: await home() }, net: world(), stdout: (s) => out.push(s), stderr: (s) => err.push(s), openSession: failing })
+    assert.equal(exit, 0, err.join(''))
+    const json = JSON.parse(out.join(''))
+    assert.equal(json.view, 'public')
+    assert.match(json.note, words, code)
+    const asked = await run(['group', 'show', GROUP, '--as', 'x'], { env: { ATAGENT_HOME: await home() }, net: world(), stdout: () => {}, stderr: () => {}, openSession: failing })
+    assert.equal(asked, 1, code)
+  }
 })
 
 test('an account that is not on a group host is NotAGroup', async () => {

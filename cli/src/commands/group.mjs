@@ -319,7 +319,9 @@ export const command = {
         try {
           session = await ctx.getSession(flags.as)
         } catch (err) {
-          if (flags.as || !['NotSignedIn', 'AccountAmbiguous'].includes(err?.code)) throw err
+          if (flags.as || !['NotSignedIn', 'AccountAmbiguous', 'SignInExpired'].includes(err?.code)) throw err
+          if (err.code === 'AccountAmbiguous') note = 'This is the public view: more than one account is signed in. For the view as one of them, add --as <name|handle|did>.'
+          if (err.code === 'SignInExpired') note = `This is the public view: the sign-in has run out. ${err.hint}`
         }
         if (session && !covers(session.scope, M.getGroup, group.host.service)) {
           const missing = scopeMissing(session, `reading ${M.getGroup} on ${group.host.service}`, rpcScopes({ methods: [M.getGroup], aud: group.host.service }))
