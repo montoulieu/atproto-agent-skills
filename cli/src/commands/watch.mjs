@@ -277,7 +277,7 @@ async function watchNetwork(flags, ctx) {
     time: `reached --for ${forText}`,
     dropped: 'the connection dropped a second time',
     'reopen-failed': 'the connection dropped and could not be opened again',
-    error: 'the server ended the stream',
+    error: result.error?.code === 'StreamError' ? 'the server ended the stream' : `an error: ${result.error?.message}`,
   }[result.reason]
   const next = position.seq !== undefined && position.host === host ? `--since ${position.seq + 1}` : `--since ${position.timeUs ?? micros(position.time)}`
   const goOn = table ? `saved as "${flags.resume}": --resume ${flags.resume} goes on from here` : `to go on from here: ${next}`
