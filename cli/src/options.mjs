@@ -14,6 +14,8 @@ export const OPTIONS = {
   cursor: { type: 'string' },
   reverse: { type: 'boolean' },
   since: { type: 'string' },
+  values: { type: 'boolean' },
+  'older-than': { type: 'string' },
   host: { type: 'string' },
   proxy: { type: 'string' },
   scope: { type: 'string' },

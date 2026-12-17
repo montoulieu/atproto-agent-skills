@@ -2,6 +2,7 @@
   "name": "atagent",
   "version": "0.1.0",
   "description": "atagent: the command-line tool an agent uses to act on atproto.",
+  "license": "MIT OR Apache-2.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -12,7 +13,7 @@
     "src"
   ],
   "engines": {
-    "node": ">=22.13"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\""
@@ -23,5 +24,8 @@
     "@atproto/lexicon": "0.7.24",
     "@atproto/oauth-client-node": "0.6.0",
     "@atproto/space": "0.1.1"
+  },
+  "overrides": {
+    "zod": "4.6.7"
   }
 }

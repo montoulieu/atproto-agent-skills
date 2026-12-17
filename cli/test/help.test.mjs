@@ -72,6 +72,28 @@ test('the Spaces page says a record there is undone like any other, and only cha
   assert.match(COMMANDS.space, /date -u/)
 })
 
+test('the help says that undo, Space changes and raw calls count toward the write budget', () => {
+  assert.match(TOPICS.errors, /WriteBudget[\s\S]{0,200}undo/)
+  assert.match(COMMANDS.space, /counts\s+toward 100 changes in ten minutes \(WriteBudget\)/)
+  assert.match(COMMANDS.call, /WriteBudget/)
+  assert.match(COMMANDS.undo, /--bulk/)
+})
+
+test('the help for log and undo says how long old values are kept, how to see and drop them', () => {
+  assert.match(COMMANDS.log, /14 days/)
+  assert.match(COMMANDS.log, /--values/)
+  assert.match(COMMANDS.log, /atagent log forget <log-id>/)
+  assert.match(COMMANDS.log, /--older-than/)
+  assert.match(COMMANDS.log, /--confirm/)
+  assert.match(COMMANDS.undo, /14 days/)
+  assert.match(COMMANDS.undo, /UndoExpired/)
+  assert.match(TOPICS.errors, /^  UndoExpired /m)
+})
+
+test('help errors says NodeTooOld means installing Node 24 or newer', () => {
+  assert.match(TOPICS.errors, /NodeTooOld\s+atagent needs Node 24 or newer/)
+})
+
 test('help errors explains every error code the tool can raise', () => {
   const listed = new Set(listedCodes())
   assert.deepEqual(raisedCodes().filter((code) => !listed.has(code)), [])

@@ -386,8 +386,8 @@ ${WRITE_ERRORS}
 
 Replace an existing record with the JSON given. The whole record is replaced,
 so start from "atagent get" and change what needs changing. Needs "update"
-permission. The previous value is kept in the log, so "atagent undo" restores
-it.
+permission. The previous value is kept in the log for 14 days, so "atagent
+undo" restores it.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag: the address says where it is. In a Space each
@@ -408,8 +408,8 @@ ${WRITE_ERRORS}
                [--if-cid CID] [--bulk]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
-log, so "atagent undo" can put it back. Deleting does not recall copies other
-services already made.
+log for 14 days, so "atagent undo" can put it back. Deleting does not recall
+copies other services already made.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag. In a Space each member can delete only their
@@ -419,33 +419,61 @@ that version (see "atagent help put").
 
 ${WRITE_ERRORS}`,
 
-  log: `atagent log [--since 7d|12h|DATE] [--as WHO]
+  log: `atagent log [--since 7d|12h|DATE] [--as WHO] [--values]
+atagent log forget <log-id> --confirm
+atagent log forget --older-than 7d|12h --confirm
 
 What this tool has written, oldest first. Each entry: id, at, op (create,
 update, delete, space, blob or call), as (the account), uri, cid, and prev
-(the value before, when there was one). A raw call is kept with the fields
-that were sent. An entry with outcome "unknown" is an attempt whose answer
-never came back: it may or may not have happened, so look before repeating
-it. Use it to answer "what did you write on my
+(the version before, when there was one: its cid and value). A raw call is
+kept with the fields that were sent. An entry with outcome "unknown" is an
+attempt whose answer never came back: it may or may not have happened, so
+look before repeating it. Use it to answer "what did you write on my
 account?". It records only writes made with this tool on this machine.
 
 Records in a Space are logged the same way, with their at:space/ address. A
 change to a Space itself has op "space" and an action: create, add, remove,
-policy or delete.`,
+policy or delete.
 
-  undo: `atagent undo <log-id> [--public] [--dry-run]
+Private values. The log is kept on this machine, and anyone who can run
+atagent here as this user can read it, with no sign-in. So the old value of
+a record in a Space is shown as "(private: atagent log --values)"; its cid
+stays.
+  --values       show those values too. Only when the person wants to see
+                 them, and do not repeat them where others can read.
+
+How long. The old value is what "atagent undo" puts back, and it is kept
+for 14 days. After that it is dropped from the file: prev keeps its cid,
+value becomes null and "dropped" says "expired". The entry itself stays, so
+the log still says what was written and when; only undo stops working
+(UndoExpired). A create keeps no old value, so it can be undone later.
+
+atagent log forget drops old values now, for one entry or for every write
+older than a span. The entries stay, with "dropped": "forgotten". Those
+writes can never be undone, so it needs --confirm: tell the person first.
+Prints { dropped, ids }: how many values were dropped, and from which
+entries. It covers every account in this machine's log.`,
+
+  undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk]
 
 Reverse one logged write: a create is deleted, an update gets its old value
 back, a delete is re-created. It refuses (ChangedSince) if the record was
 changed after the logged write, so it never overwrites someone else's edit.
 Undoing a write to a public record needs --public; a record in a Space does
-not.
+not. An undo is a write too: it is logged, and it counts toward 100 changes
+in ten minutes (WriteBudget; --bulk goes on past it).
 
 With --dry-run it prints "wouldUndo" and the request, and changes nothing.
 
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
 not say which version was written (CannotUndo).
+
+Undoing a change or a delete puts the old value back, and the log keeps old
+values for 14 days. After that, or once "atagent log forget" has dropped
+it, the undo is refused (UndoExpired) and nothing is sent. Look at the
+record as it is now and tell the person; if they have the old version, it
+can be written back with "atagent put" or "atagent create".
 
 Undoing a create needs "delete" permission; the others need "update" or
 "create". A raw call (op "call") cannot be undone. Neither can a change to a
@@ -472,6 +500,9 @@ Addresses take DIDs, never handles (atagent whois <handle>).
                               [--show-members | --hide-members]
                               [--anyone-can-read --public | --members-only]
   atagent space delete <space> --confirm
+Each change (create, add, remove, policy, delete) is logged and counts
+toward 100 changes in ten minutes (WriteBudget). --bulk goes on past that,
+only when the person wants that many.
 
 Records in a Space use the ordinary commands:
   atagent create <collection> <file|-> --space <space>
@@ -585,6 +616,10 @@ Errors
   OutcomeUnknown       the connection failed during a change to the Space.
                        It is in the log as unknown. "space show" before
                        trying again.
+  WriteBudget          100 changes in ten minutes; each create, add,
+                       remove, policy and delete counts. Nothing was sent.
+                       Stop and tell the person; --bulk only if they want
+                       the rest done.
   SpaceDataUnverified  a server returned records that do not match their
                        author's key. Do not use them.
   NotAWriter           the Space does not count any record of that account.
@@ -761,7 +796,7 @@ Errors
 A raw "atagent call" cannot upload a file (UseGuardedWrite).`,
 
   call: `atagent call query|procedure <nsid> [key=value ...] [key:=json ...]
-         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm]
+         [--host URL] [--as WHO] [--proxy DID#ID] [--confirm] [--bulk]
 
 A raw XRPC call, for methods no other command covers. key=value sends a
 string; key:=json sends any JSON value.
@@ -771,7 +806,10 @@ string; key:=json sends any JSON value.
   procedure    a change. It needs --confirm, because this tool cannot check
                it or undo it. It is logged with the fields that were sent;
                if no answer comes back it is logged as unknown
-               (OutcomeUnknown), because it may have happened.
+               (OutcomeUnknown), because it may have happened. It counts
+               toward 100 changes in ten minutes (WriteBudget): the
+               account's own, or with --host, all calls made with no
+               account. --bulk goes on past it, only if the person wants.
 An answer that is not JSON (an image, a file) is not printed: the result
 says its type and size. To save a published file: atagent blob get.
   --proxy      ask the account's server to forward the call to a service
@@ -873,8 +911,15 @@ Nothing was sent: fix what you gave and run it again
   CannotUndo             raw calls and changes to a Space are not undone
                          automatically. The hint has the reversing command
                          when there is one.
-  NodeTooOld             this Node cannot keep a query inside one database
-                         file, so "atagent db" is off. Everything else works.
+  UndoExpired            the old value that undo would put back is gone:
+                         the log keeps it for 14 days, or "atagent log
+                         forget" dropped it. Nothing was sent. Look at the
+                         record now; the hint says how to write it back if
+                         the person has a copy.
+  NodeTooOld             atagent needs Node 24 or newer. Install it and run
+                         the command again. From "atagent db" it means this
+                         Node cannot keep a query inside one database file,
+                         so app databases are off; everything else works.
   CollectionTooLarge     too many records to mirror. Use the app's own
                          search ("atagent app"), or raise --max-records.
 
@@ -891,8 +936,10 @@ Needs the person
                          the hint to find out, or tell the person it may be
                          readable by anyone; with their yes, add --public.
   WriteBudget            this account made 100 changes through atagent in
-                         ten minutes. Stop and tell the person what was
-                         written. --bulk only if they want the rest done.
+                         ten minutes. Every change counts: writes, undo,
+                         uploads, raw calls and changes to a Space. Stop
+                         and tell the person what was written. --bulk only
+                         if they want the rest done.
   ConfirmNeeded          the step deletes, takes access away, or cannot be
                          checked or undone. Make sure the person wants it,
                          then pass --confirm.

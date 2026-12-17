@@ -10,6 +10,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { dropExpiredValues } from './journal.mjs'
 
 export function defaultStateDir(env = process.env) {
   if (env.ATAGENT_HOME) return env.ATAGENT_HOME
@@ -52,7 +53,8 @@ const SCHEMA = `
 const LOCK_TTL_MS = 90_000
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export async function openStore(dir = defaultStateDir()) {
+// `now` is the clock the undo window is measured against (tests set it).
+export async function openStore(dir = defaultStateDir(), { now } = {}) {
   await mkdir(dir, { recursive: true, mode: 0o700 })
   await chmod(dir, 0o700)
   const path = join(dir, 'atagent.db')
@@ -63,7 +65,12 @@ export async function openStore(dir = defaultStateDir()) {
 
   const db = new DatabaseSync(path)
   db.exec('PRAGMA busy_timeout = 5000')
+  // A value dropped from the log is overwritten in the file, not left behind
+  // in free space where anyone reading the file could find it.
+  db.exec('PRAGMA secure_delete = ON')
   db.exec(SCHEMA)
+  // Old values past the undo window go every time the log is opened.
+  dropExpiredValues({ db }, now ?? new Date())
 
   const get = db.prepare('SELECT value FROM kv WHERE grp = ? AND key = ?')
   const put = db.prepare(
