@@ -41,6 +41,7 @@ question to put to the person. Three rules cover most codes:
 | `AddressRefused` | [Do not trust it](#do-not-trust-it) |
 | `AlreadyOwner` | [About a Space](#about-a-space) |
 | `AppNotFound` | [Not there](#not-there-an-answer-check-the-name) |
+| `BreakingChange` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `BroadScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
@@ -49,6 +50,7 @@ question to put to the person. Three rules cover most codes:
 | `DidMismatch` | [Do not trust it](#do-not-trust-it) |
 | `DidNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `DidUnavailable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
+| `DnsNotSet` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `FileExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileNotFound` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -103,6 +105,8 @@ question to put to the person. Three rules cover most codes:
 | `RecordNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `RedirectRefused` | [Do not trust it](#do-not-trust-it) |
 | `ReportNotAccepted` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `SchemaInvalid` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `SchemaNameStyle` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `ScopeMissing` | [Needs the person](#needs-the-person) |
 | `SecretRefused` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ServerUnreachable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
@@ -375,6 +379,17 @@ From the other commands
                          record type. Nothing was sent.
   OutcomeUnknown         a report was sent but no answer came back: it may have
                          arrived. Do not send it again without the person.
+  SchemaNameStyle        "schema new": the name breaks the Lexicon style guide.
+                         Nothing was written. The hint has the fix.
+  SchemaInvalid          the schema is not a valid, finished Lexicon. Nothing
+                         was sent. "atagent schema check FILE" lists every
+                         problem with its fix.
+  DnsNotSet              DNS does not name the signed-in account as the
+                         publisher of that name. Nothing was sent. The hint has
+                         the exact TXT record for the person to add.
+  BreakingChange         the schema is published and this version would break
+                         it. Nothing was sent. A new shape needs a new name (the
+                         hint has one).
   SkillExists            a skill's name is already taken in the folder given to
                          "atagent skills install". Nothing was changed: it never
                          replaces anything. Ask the person before removing what
