@@ -75,7 +75,7 @@ Never make up a required value: a reference to another record, a rating the pers
 
 ## Limits
 
-- A public record is read from its account's server and not checked against the account's signature. That check is planned.
+- `atagent get` verifies a public record's MST proof and commit signature against the account's `#atproto` key when the server supports `com.atproto.sync.getRecord` (`verified: true`, or `RecordUnverified` on tampered proofs). Listings (`ls`) and `watch` events are not verified against a signature; re-read with `atagent get` before acting.
 - A reference to another record is not yet checked against that record's live version.
 
 ---

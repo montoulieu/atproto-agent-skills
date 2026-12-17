@@ -214,4 +214,132 @@ export function summarizeRepo(bytes) {
   return { did: commit.did, rev: typeof commit.rev === 'string' ? commit.rev : null, root, records, blocks: blocks.size, badBlocks: bad }
 }
 
+export function cidBytes(text) {
+  if (typeof text !== 'string' || !/^b[a-z2-7]{20,200}$/.test(text)) throw new CarError(`not a CID this tool can read: ${text}`)
+  return fromBase32(text.slice(1))
+}
+
+function encodeVarint(n) {
+  const out = []
+  let value = n
+  while (value >= 0x80) {
+    out.push((value & 0x7f) | 0x80)
+    value = Math.floor(value / 0x80)
+  }
+  out.push(value)
+  return Uint8Array.from(out)
+}
+
+function cborHead(major, n) {
+  const prefix = major << 5
+  if (n < 24) return Uint8Array.from([prefix | n])
+  if (n < 0x100) return Uint8Array.from([prefix | 24, n])
+  if (n < 0x10000) return Uint8Array.from([prefix | 25, (n >> 8) & 0xff, n & 0xff])
+  if (n < 0x100000000) return Uint8Array.from([prefix | 26, (n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff])
+  const buf = Buffer.alloc(9)
+  buf[0] = prefix | 27
+  buf.writeBigUInt64BE(BigInt(n), 1)
+  return new Uint8Array(buf)
+}
+
+// Canonical DAG-CBOR encoder (RFC 7049 / IPLD DAG-CBOR: map keys sorted by
+// UTF-8 byte length first, then bytewise lexicographical order).
+export function encodeCbor(value) {
+  const chunks = []
+  const push = (bytes) => chunks.push(bytes)
+  const enc = new TextEncoder()
+
+  const write = (item) => {
+    if (item === null) return push(Uint8Array.from([0xf6]))
+    if (item === false) return push(Uint8Array.from([0xf4]))
+    if (item === true) return push(Uint8Array.from([0xf5]))
+    if (typeof item === 'number') {
+      if (!Number.isFinite(item)) throw new CarError('DAG-CBOR does not allow NaN or Infinity')
+      if (Number.isInteger(item) && Number.isSafeInteger(item)) {
+        if (item >= 0) return push(cborHead(0, item))
+        return push(cborHead(1, -1 - item))
+      }
+      const buf = Buffer.alloc(9)
+      buf[0] = 0xfb
+      buf.writeDoubleBE(item, 1)
+      return push(new Uint8Array(buf))
+    }
+    if (typeof item === 'string') {
+      const bytes = enc.encode(item)
+      push(cborHead(3, bytes.length))
+      return push(bytes)
+    }
+    if (item instanceof Uint8Array) {
+      push(cborHead(2, item.length))
+      return push(item)
+    }
+    if (Array.isArray(item)) {
+      push(cborHead(4, item.length))
+      for (const el of item) write(el)
+      return
+    }
+    if (typeof item === 'object') {
+      const keys = Object.keys(item).filter((k) => item[k] !== undefined)
+      if (keys.length === 1 && keys[0] === '$link' && typeof item.$link === 'string') {
+        const raw = cidBytes(item.$link)
+        const payload = new Uint8Array(raw.length + 1)
+        payload[0] = 0
+        payload.set(raw, 1)
+        push(cborHead(6, 42))
+        push(cborHead(2, payload.length))
+        return push(payload)
+      }
+      const sorted = keys
+        .map((k) => ({ k, b: enc.encode(k) }))
+        .sort((a, b) => a.b.length - b.b.length || Buffer.compare(a.b, b.b))
+      push(cborHead(5, sorted.length))
+      for (const { k, b } of sorted) {
+        push(cborHead(3, b.length))
+        push(b)
+        write(item[k])
+      }
+      return
+    }
+    throw new CarError(`cannot encode value of type ${typeof item} in DAG-CBOR`)
+  }
+
+  write(value)
+  return new Uint8Array(Buffer.concat(chunks))
+}
+
+// Compute a CIDv1 (dag-cbor, sha-256) for raw DAG-CBOR bytes.
+export function cidOfCbor(bytes) {
+  const digest = sha256(bytes)
+  const raw = new Uint8Array(4 + digest.length)
+  raw[0] = 1
+  raw[1] = DAG_CBOR
+  raw[2] = SHA256
+  raw[3] = digest.length
+  raw.set(digest, 4)
+  return cidString(raw)
+}
+
+// Convert a decoded DAG-CBOR value to ATProto JSON (Uint8Array -> { $bytes }).
+export function cborToJson(value) {
+  if (value instanceof Uint8Array) return { $bytes: Buffer.from(value).toString('base64') }
+  if (Array.isArray(value)) return value.map(cborToJson)
+  if (value && typeof value === 'object') {
+    const out = {}
+    for (const [k, v] of Object.entries(value)) out[k] = cborToJson(v)
+    return out
+  }
+  return value
+}
+
+// Build a CAR v1 archive from root CIDs and a Map<cidString, Uint8Array>.
+export function makeCar(roots, blocks) {
+  const header = encodeCbor({ version: 1, roots: roots.map((r) => ({ $link: r })) })
+  const parts = [encodeVarint(header.length), header]
+  for (const [cid, data] of blocks) {
+    const rawCid = cidBytes(cid)
+    parts.push(encodeVarint(rawCid.length + data.length), rawCid, data)
+  }
+  return new Uint8Array(Buffer.concat(parts))
+}
+
 export const CODECS = { DAG_CBOR, RAW }

@@ -285,7 +285,7 @@ test('a module command is a tool too, runs through the command line, and counts 
 
 test('a call runs the command with its args, flags as options and input as standard input', async () => {
   const { runner, calls } = fakeRunner(() => ({ stdout: '{\n  "uri": "at://did:plc:a/x.y.z/1"\n}\n', stderr: 'acting as alice.test (did:plc:a)\n' }))
-  const client = connect({ runner, env: { ATAGENT_HOME: '/tmp/x' } })
+  const client = connect({ runner, env: { ATAGENT_HOME: '/tmp/x', ATAGENT_MCP_ALLOWED_DIRS: process.cwd() } })
   const reply = await client.call('atagent_create', {
     args: ['app.example.thing', '-'],
     flags: { public: true, as: 'alice.test', schema: ['a.json', 'b.json'], 'dry-run': false, limit: 5 },

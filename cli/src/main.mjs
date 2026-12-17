@@ -9,6 +9,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { realNet } from './net.mjs'
 import { openStore, defaultStateDir } from './store.mjs'
 import { describeIdentity, checkAgentBinding, resolveDid, accountStatus, servicesOf } from './identity.mjs'
+import { signingKeyOf, fetchVerifiedRecord } from './verify.mjs'
 import { resolveLexicon, validateRecord, isNotPublished } from './lexicon.mjs'
 import { parseAtUri, isSpaceUri, parseSpaceUri } from './aturi.mjs'
 import { isDid, isNsid } from './syntax.mjs'
@@ -299,7 +300,15 @@ export async function run(argv, io = {}) {
   const print = (value) => stdout(JSON.stringify(value, null, 2) + '\n')
 
   let store
-  const getStore = async () => (store ??= await openStore(defaultStateDir(env), { now: io.now?.() }))
+  const useKeychain =
+    io.keychain !== undefined
+      ? io.keychain
+      : String(env.ATAGENT_KEYCHAIN ?? '').toLowerCase() === 'off'
+        ? false
+        : ['on', 'required', 'auto'].includes(String(env.ATAGENT_KEYCHAIN ?? '').toLowerCase()) || (!io.net && Boolean(env.PATH))
+          ? 'os'
+          : false
+  const getStore = async () => (store ??= await openStore(defaultStateDir(env), { now: io.now?.(), keychain: useKeychain, env, onNote: stderr }))
 
   // The signed-in account that will act. Says who it is before anything happens.
   const getSession = async (as) => {
@@ -548,7 +557,9 @@ export async function run(argv, io = {}) {
         const target = parseAtUri(args[0])
         if (!target.collection || !target.rkey) throw new UsageError(`Not a record URI: ${args[0]}`)
         const who = await actor(target.repo)
-        print(await getRecord({ pds: who.pds, repo: who.did, collection: target.collection, rkey: target.rkey }, net))
+        const doc = await resolveDid(who.did, net).catch(() => null)
+        const signingKey = signingKeyOf(doc, '#atproto')
+        print(await fetchVerifiedRecord({ pds: who.pds, did: who.did, collection: target.collection, rkey: target.rkey, signingKey }, net))
         return 0
       }
 
@@ -596,8 +607,9 @@ export async function run(argv, io = {}) {
           if (flags.as && ![account.name, account.handle, account.did].includes(flags.as)) continue
           const base = { name: account.name, handle: account.handle, did: account.did, signedInAt: account.signedInAt }
           try {
-            const session = await oauth.openSession(account, { store: await getStore(), env })
-            accounts.push({ ...base, usable: true, server: session.pds, issuer: session.issuer, scope: session.scope, tokenExpiresAt: session.expiresAt ?? null })
+            const s = await getStore()
+            const session = await oauth.openSession(account, { store: s, env })
+            accounts.push({ ...base, usable: true, encrypted: s.sessionEncrypted(account.did), server: session.pds, issuer: session.issuer, scope: session.scope, tokenExpiresAt: session.expiresAt ?? null })
           } catch (err) {
             accounts.push({ ...base, usable: false, problem: err.message, hint: err.hint })
           }

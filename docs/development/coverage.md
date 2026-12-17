@@ -19,7 +19,7 @@ around it.
 | --- | --- |
 | Handle to DID and back, with the handle confirmed both ways | Built |
 | The services an account names, and whether the account is active | Built (`whois`) |
-| Is this an agent, and whose | Built. The owner's half is read from the owner's server, not checked against a signature |
+| Is this an agent, and whose | Built. Verifies the owner's endorsement MST proof and commit signature when supported |
 | Publish the owner's half of the link | Built, as an ordinary checked write |
 | Publish the agent's half (a change to its identity) | Refused: an agent should not hold that permission |
 | Make an account for an agent | To decide: which host makes agent accounts ([decision 14](open-decisions.md)) |
@@ -48,7 +48,7 @@ around it.
 | A misspelt field name, which a schema lets through | Built 2026-12-17: the result names fields the schema does not define |
 | Files: upload one for a record, save one that was published | Built 2026-12-17, run on the local network |
 | Several records in one request | Refused: one record a command, so each is checked, logged and undoable |
-| Check a public record against its account's signature | Planned ([decision 16](open-decisions.md)) |
+| Check a public record against its account's signature | Built for `get`, `agent` endorsements, `export` commits, and signed `labels` ([decision 16](open-decisions.md)) |
 | Check that a reference points at the live version | Planned ([decision 7](open-decisions.md)) |
 
 ## Private data

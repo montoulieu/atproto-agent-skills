@@ -22,7 +22,7 @@ atagent labels at://did:plc:alice/app.bsky.feed.post/3n46pzgssx225
 - Pass a handle or DID to check an account and its profile, or an `at://` URI to check one record.
 - Pass `--labeler <did>` to ask a specific labeler service instead of the default.
 - Always read the issuing service (`src`), the subject, and the active labels together. If a lookup fails, the result is unknown rather than "no labels."
-- `atagent` reports what the labeler returned and does not verify cryptographic label signatures.
+- Signed labels are verified against the labeler's `#atproto_label` key (`verified: true`). Labels with invalid signatures are dropped and counted in `unverified`; unsigned labels show what the service returned.
 
 When reading through `atagent bsky`, `!hide` labels withhold the item (`hidden: true`, with `why` naming the service) and `!warn` / adult labels attach a `warning` list. An account with `!no-unauthenticated` has asked not to be shown to logged-out viewers.
 

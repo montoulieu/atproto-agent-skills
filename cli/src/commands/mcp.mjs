@@ -59,14 +59,24 @@ runs on. One sign-in per account waits at a time.
 
 Guardrails are the commands' own and work the same here: --public,
 --confirm, the permission checks, the write limit (WriteBudget) and the
-log. The tools also carry hints an app can act on: the ones that only read
+log. Local file paths are refused by default (PathRefused): pass JSON
+inline with "-" and "input", or set ATAGENT_MCP_ALLOWED_DIRS to allow
+specific folders. When the MCP client supports elicitation, --public,
+--confirm, --broad and --bulk calls also ask the host UI to confirm
+before running (set ATAGENT_MCP_REQUIRE_ELICITATION=1 to require it).
+The tools also carry hints an app can act on: the ones that only read
 are marked read-only; create, blob and login add; put, delete, undo,
 space, call, db and logout may replace or delete.
 
 Errors
-  LoginPending     a sign-in for that account is already waiting for the
-                   person. Call atagent_login_wait.
-  NoLoginPending   no sign-in is waiting. Start one with atagent_login.`
+  LoginPending           a sign-in for that account is already waiting.
+                         Call atagent_login_wait.
+  NoLoginPending         no sign-in is waiting. Start one with atagent_login.
+  PathRefused            local file access is refused outside
+                         ATAGENT_MCP_ALLOWED_DIRS (unset refuses all files).
+  ConfirmationDeclined   the person declined the host confirmation prompt.
+  ConfirmationRequired   ATAGENT_MCP_REQUIRE_ELICITATION=1 is set and the MCP
+                         client does not support elicitation.`
 
 export const command = {
   name: 'mcp',
@@ -77,6 +87,9 @@ export const command = {
   errors: {
     LoginPending: 'atagent mcp: a sign-in for that account is already waiting for the person. Call atagent_login_wait.',
     NoLoginPending: 'atagent mcp: no sign-in is waiting. Start one with atagent_login.',
+    PathRefused: 'atagent mcp: local file paths are refused unless inside ATAGENT_MCP_ALLOWED_DIRS. Use "-" with "input" for JSON, or set ATAGENT_MCP_ALLOWED_DIRS.',
+    ConfirmationDeclined: 'atagent mcp: the person declined the confirmation prompt. Nothing was sent.',
+    ConfirmationRequired: 'atagent mcp: ATAGENT_MCP_REQUIRE_ELICITATION=1 requires an MCP client that supports elicitation.',
   },
   async run(args, flags, ctx) {
     const { serve, serveStdio } = await import('../mcp.mjs')

@@ -11,6 +11,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { dropExpiredValues } from './journal.mjs'
+import { ENCRYPTED_GROUPS, encryptValue, decryptValue, isEncryptedEnvelope, osKeychain, generateMasterKey } from './secrets.mjs'
+import { AtagentError } from './errors.mjs'
 
 export function defaultStateDir(env = process.env) {
   if (env.ATAGENT_HOME) return env.ATAGENT_HOME
@@ -54,7 +56,12 @@ const LOCK_TTL_MS = 90_000
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // `now` is the clock the undo window is measured against (tests set it).
-export async function openStore(dir = defaultStateDir(), { now } = {}) {
+// `keychain` controls at-rest encryption of OAuth sessions in SQLite:
+//   - false (or ATAGENT_KEYCHAIN=off): store plaintext in mode-0600 SQLite
+//   - 'os': use the OS keychain (macOS/Linux/Windows), falling back to mode-0600
+//     SQLite with a note unless ATAGENT_KEYCHAIN=required
+//   - { get, set }: an explicit keychain adapter (for tests)
+export async function openStore(dir = defaultStateDir(), { now, keychain = false, env = {}, onNote } = {}) {
   await mkdir(dir, { recursive: true, mode: 0o700 })
   await chmod(dir, 0o700)
   const path = join(dir, 'atagent.db')
@@ -72,6 +79,45 @@ export async function openStore(dir = defaultStateDir(), { now } = {}) {
   // Old values past the undo window go every time the log is opened.
   dropExpiredValues({ db }, now ?? new Date())
 
+  const mode = String(env.ATAGENT_KEYCHAIN ?? '').toLowerCase()
+  const required = mode === 'required'
+  const adapter = mode === 'off' || keychain === false ? null : keychain === 'os' ? osKeychain(dir) : keychain
+  let masterKey
+  let keychainFailed = false
+  let warnedFallback = false
+
+  function warnFallback(err) {
+    if (warnedFallback) return
+    warnedFallback = true
+    onNote?.(`note: OS keychain unavailable (${err?.message ?? 'no keychain'}); sign-in grants are stored unencrypted in ${path} (mode 0600).\n`)
+  }
+
+  function loadKey({ create }) {
+    if (!adapter) return null
+    if (masterKey) return masterKey
+    if (keychainFailed && !required) return null
+    try {
+      let key = adapter.get()
+      if (!key && create) {
+        key = generateMasterKey()
+        adapter.set(key)
+      }
+      if (key) masterKey = key
+      return key
+    } catch (err) {
+      keychainFailed = true
+      if (required) {
+        throw new AtagentError(
+          'KeychainUnavailable',
+          `OS keychain is required (ATAGENT_KEYCHAIN=required) but could not be accessed: ${err?.message ?? err}`,
+          'Unlock the OS keychain, install secret-tool (Linux), or unset ATAGENT_KEYCHAIN=required.',
+        )
+      }
+      warnFallback(err)
+      return null
+    }
+  }
+
   const get = db.prepare('SELECT value FROM kv WHERE grp = ? AND key = ?')
   const put = db.prepare(
     'INSERT INTO kv (grp, key, value, updated_at) VALUES (?, ?, ?, ?) ' +
@@ -86,10 +132,26 @@ export async function openStore(dir = defaultStateDir(), { now } = {}) {
     db,
     read(group, key) {
       const row = get.get(group, key)
-      return row ? JSON.parse(row.value) : undefined
+      if (!row) return undefined
+      const parsed = JSON.parse(row.value)
+      if (isEncryptedEnvelope(parsed)) {
+        const k = loadKey({ create: false })
+        return decryptValue(parsed, k, `${group}:${key}`)
+      }
+      return parsed
     },
     write(group, key, value) {
-      put.run(group, key, JSON.stringify(value), new Date().toISOString())
+      let stored = value
+      if (ENCRYPTED_GROUPS.has(group)) {
+        const k = loadKey({ create: true })
+        if (k) stored = encryptValue(value, k, `${group}:${key}`)
+      }
+      put.run(group, key, JSON.stringify(stored), new Date().toISOString())
+    },
+    sessionEncrypted(did) {
+      const row = get.get('sessions', did)
+      if (!row) return false
+      return isEncryptedEnvelope(JSON.parse(row.value))
     },
     remove(group, key) {
       del.run(group, key)

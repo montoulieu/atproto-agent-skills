@@ -6,6 +6,7 @@
 import { parseAtUri } from './aturi.mjs'
 import { isDid, isHandle, isRecordKey } from './syntax.mjs'
 import { resolveDid, pdsEndpoint } from './identity.mjs'
+import { signingKeyOf } from './verify.mjs'
 import { resolveLexicon } from './lexicon.mjs'
 import { rpcAllows, includedSets, permissionSetAllowsRpc } from './scope.mjs'
 import { AtagentError, UsageError } from './errors.mjs'
@@ -83,7 +84,8 @@ export async function labelerInfo(did, net) {
   const service = (doc?.service ?? []).find(
     (s) => (s?.id === '#atproto_labeler' || s?.id === `${did}#atproto_labeler`) && s.type === 'AtprotoLabeler' && typeof s.serviceEndpoint === 'string',
   )
-  return { did, endpoint: service ? service.serviceEndpoint.replace(/\/$/, '') : null, pds: pdsEndpoint(doc) }
+  const signingKey = signingKeyOf(doc, '#atproto_label')
+  return { did, endpoint: service ? service.serviceEndpoint.replace(/\/$/, '') : null, pds: pdsEndpoint(doc), ...(signingKey ? { signingKey } : {}) }
 }
 
 // The same, for a service that must be one.

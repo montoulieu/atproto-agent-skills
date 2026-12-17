@@ -29,7 +29,7 @@ Resuming against a directory belonging to a different account fails with `Export
 | `members/<did>.jsonl` | In a Space export, one member's records per line |
 | `manifest.json` | Who was exported, when, counts of records and files, SHA-256 hashes, and whether the export is complete |
 
-Every downloaded block and blob is verified against its CID before it is saved (`ExportUnverified` if a server returns mismatched bytes). Checking CIDs verifies download integrity; it does not authenticate the repository's cryptographic signature. To re-check files later, compare `shasum -a 256 <file>` against `manifest.json`.
+Every downloaded block and blob is verified against its CID before it is saved (`ExportUnverified` if a server returns mismatched bytes), and `repo.car`'s root commit signature is verified against the account's `#atproto` key when present (`signatureVerified: true`). To re-check files later, compare `shasum -a 256 <file>` against `manifest.json`.
 
 Always check `manifest.json` before calling a backup complete: if `"complete": false`, it lists `missing` blobs, `unverified` items, or `incomplete` Space members.
 

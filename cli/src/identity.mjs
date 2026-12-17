@@ -5,7 +5,8 @@
 // needs a signed-in account.
 
 import { isDid, isHandle } from './syntax.mjs'
-import { getRecord, isRecordNotFound, xrpcQuery, XrpcError } from './xrpc.mjs'
+import { isRecordNotFound, xrpcQuery, XrpcError } from './xrpc.mjs'
+import { signingKeyOf, fetchVerifiedRecord } from './verify.mjs'
 import { AtagentError } from './errors.mjs'
 
 const AGENT_OF = 'https://ident.link/agent-of/'
@@ -171,9 +172,11 @@ export async function checkAgentBinding(input, net) {
 
 async function checkEndorsement(principalDid, agentDid, net) {
   if (principalDid === agentDid) return { status: 'unconfirmed', reason: 'The account names itself as its owner. An agent is vouched for by someone else.' }
+  let doc
   let pds
   try {
-    pds = pdsEndpoint(await resolveDid(principalDid, net))
+    doc = await resolveDid(principalDid, net)
+    pds = pdsEndpoint(doc)
   } catch (err) {
     return { status: 'unknown', reason: `Could not resolve the principal: ${err.message}` }
   }
@@ -181,8 +184,12 @@ async function checkEndorsement(principalDid, agentDid, net) {
 
   let record
   try {
-    record = await getRecord({ pds, repo: principalDid, collection: ENDORSEMENT, rkey: agentDid }, net)
+    const signingKey = signingKeyOf(doc, '#atproto')
+    record = await fetchVerifiedRecord({ pds, did: principalDid, collection: ENDORSEMENT, rkey: agentDid, signingKey }, net)
   } catch (err) {
+    if (err instanceof AtagentError && err.code === 'RecordUnverified') {
+      return { status: 'unconfirmed', reason: `The endorsement signature did not verify: ${err.message}` }
+    }
     if (isRecordNotFound(err)) {
       return { status: 'unconfirmed', reason: 'The principal has published no endorsement of this agent.' }
     }
@@ -191,5 +198,5 @@ async function checkEndorsement(principalDid, agentDid, net) {
   if (record?.value?.agent !== agentDid) {
     return { status: 'unconfirmed', reason: 'The endorsement record names a different agent.' }
   }
-  return { status: 'confirmed' }
+  return record.verified ? { status: 'confirmed', verified: true } : { status: 'confirmed' }
 }

@@ -48,6 +48,8 @@ question to put to the person. Three rules cover most codes:
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
 | `CollectionTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `ConfirmationDeclined` | [From the other commands](#from-the-other-commands) |
+| `ConfirmationRequired` | [From the other commands](#from-the-other-commands) |
 | `ConfirmNeeded` | [Needs the person](#needs-the-person), [From the other commands](#from-the-other-commands) |
 | `CursorTooOld` | [From the other commands](#from-the-other-commands) |
 | `DidMismatch` | [Do not trust it](#do-not-trust-it) |
@@ -75,6 +77,7 @@ question to put to the person. Three rules cover most codes:
 | `InvalidRecordKey` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidUri` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `KeychainUnavailable` | [Needs the person](#needs-the-person) |
 | `KeyNeeded` | [Needs the person](#needs-the-person) |
 | `LexiconLookupFailed` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `LexiconMismatch` | [Do not trust it](#do-not-trust-it) |
@@ -105,11 +108,13 @@ question to put to the person. Three rules cover most codes:
 | `OneStatement` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent), [From the other commands](#from-the-other-commands) |
 | `OutNotEmpty` | [From the other commands](#from-the-other-commands) |
+| `PathRefused` | [From the other commands](#from-the-other-commands) |
 | `PublicNotAcknowledged` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `PublicOrSpace` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ReadOnlyQuery` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordNotFound` | [Not there](#not-there-an-answer-check-the-name) |
+| `RecordUnverified` | [Do not trust it](#do-not-trust-it) |
 | `RedirectRefused` | [Do not trust it](#do-not-trust-it) |
 | `ReportNotAccepted` | [From the other commands](#from-the-other-commands) |
 | `ResumeMismatch` | [From the other commands](#from-the-other-commands) |
@@ -264,6 +269,9 @@ question to put to the person. Three rules cover most codes:
                          weeks). The hint has the login to repeat.
   WrongAccount           the browser approved a different account than the
                          one asked for. Nothing was kept. Ask which is meant.
+  KeychainUnavailable    the OS keychain could not be reached or the master key
+                         did not decrypt stored grants. Unlock the keychain or
+                         sign in again.
 ```
 
 ## About a Space
@@ -339,6 +347,8 @@ question to put to the person. Three rules cover most codes:
   LexiconMismatch        a schema came back under a different name.
   BlobMismatch           a file came back that is not the one its CID names.
                          Nothing was saved. Do not use it.
+  RecordUnverified       a signed repository proof for a public record failed
+                         signature or MST verification. Do not trust it.
 ```
 
 ## A write that was sent
@@ -399,6 +409,13 @@ that caused it.
                          waiting for the person. Call atagent_login_wait.
   NoLoginPending         atagent mcp: no sign-in is waiting. Start one with
                          atagent_login.
+  PathRefused            atagent mcp: local file paths are refused unless inside
+                         ATAGENT_MCP_ALLOWED_DIRS. Use "-" with "input" for
+                         JSON, or set ATAGENT_MCP_ALLOWED_DIRS.
+  ConfirmationDeclined   atagent mcp: the person declined the confirmation
+                         prompt. Nothing was sent.
+  ConfirmationRequired   atagent mcp: ATAGENT_MCP_REQUIRE_ELICITATION=1 requires
+                         an MCP client that supports elicitation.
   LooksSecret            the text to remember looks like a password, code, key,
                          token, card, bank or id number. Nothing was kept, with
                          or without --confirm. Tell the person a password

@@ -24,7 +24,7 @@ It is never inside a project.
 
 ## The state database
 
-`atagent.db` holds the sign-in grants (each a refresh token and its DPoP key), the write log that `atagent log` and `atagent undo` read, and the locks that keep two processes from refreshing the same sign-in at once ([Sign-in and permissions](sign-in-and-permissions.md#how-long-it-lasts)). The folder is owner-only (0700) and the file is owner-only (0600), and both are locked down again every time the tool opens them. `atagent logout` forgets a grant; the write log is kept.
+`atagent.db` holds the sign-in grants (each a refresh token and its DPoP key), the write log that `atagent log` and `atagent undo` read, and the locks that keep two processes from refreshing the same sign-in at once ([Sign-in and permissions](sign-in-and-permissions.md#how-long-it-lasts)). Session tokens and OAuth state are encrypted at rest with AES-256-GCM using a per-state-folder master key stored in the OS keychain (macOS Keychain, Linux `secret-tool`, or Windows DPAPI), falling back to mode-0600 plaintext with a notice if no keychain is available (set `ATAGENT_KEYCHAIN=required` to forbid fallback). The folder is owner-only (0700) and the file is owner-only (0600), and both are locked down again every time the tool opens them. `atagent logout` forgets a grant; the write log is kept.
 
 ## A database per app
 

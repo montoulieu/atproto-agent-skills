@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import { xrpcUrl, readXrpcResponse, XrpcError } from '../xrpc.mjs'
 import { isSpaceUri, parseSpaceUri } from '../aturi.mjs'
 import { summarizeRepo, matchesCid, parseCid, sha256 } from '../car.mjs'
+import { resolveDid } from '../identity.mjs'
+import { signingKeyOf, verifyRepoCar } from '../verify.mjs'
 import { openSpace } from '../spaces.mjs'
 import { fetchBlob } from '../blobfetch.mjs'
 
@@ -170,9 +172,11 @@ async function exportRepository(target, dir, resume, ctx) {
   const carPath = join(dir, 'repo.car')
   const car = await save(res, carPath)
   let summary = null
+  let signatureVerified = false
   if (car.bytes <= MAX_SUMMARY_BYTES) {
+    const carBytes = await readFile(carPath)
     try {
-      summary = summarizeRepo(await readFile(carPath))
+      summary = summarizeRepo(carBytes)
     } catch (err) {
       await rm(carPath, { force: true })
       throw new AtagentError('ExportUnverified', `The repository ${who.pds} sent for ${who.did} could not be read: ${err.message}`, 'It was not kept. Try again later; if it keeps happening, tell the person.')
@@ -181,6 +185,17 @@ async function exportRepository(target, dir, resume, ctx) {
     if (wrong) {
       await rm(carPath, { force: true })
       throw new AtagentError('ExportUnverified', `The repository ${who.pds} sent for ${who.did} is not right: ${wrong}.`, 'It was not kept. Try again later; if it keeps happening, tell the person.')
+    }
+    const doc = await resolveDid(who.did, net).catch(() => null)
+    const signingKey = signingKeyOf(doc, '#atproto')
+    if (signingKey) {
+      try {
+        const checked = await verifyRepoCar(carBytes, { did: who.did, signingKey })
+        signatureVerified = checked.signatureVerified
+      } catch (err) {
+        await rm(carPath, { force: true })
+        throw new AtagentError('ExportUnverified', `The repository ${who.pds} sent for ${who.did} failed commit signature verification: ${err.message}.`, 'It was not kept. Try again later; if it keeps happening, tell the person.')
+      }
     }
   } else {
     stderr(`note: repo.car is ${car.bytes} bytes, too large to read back here, so its records were not counted.\n`)
@@ -252,6 +267,7 @@ async function exportRepository(target, dir, resume, ctx) {
   const manifest = {
     ...base,
     rev: summary?.rev ?? null,
+    ...(signatureVerified ? { signatureVerified: true } : {}),
     startedAt,
     exportedAt: ctx.now().toISOString(),
     records: summary?.records ?? null,
@@ -276,6 +292,7 @@ async function exportRepository(target, dir, resume, ctx) {
     handle: base.handle,
     server: who.pds,
     rev: manifest.rev,
+    ...(signatureVerified ? { signatureVerified: true } : {}),
     records: manifest.records,
     blobs: { listed: blobs.listed, saved: blobs.saved, alreadyThere: blobs.alreadyThere, missing: count(blobs.missing), unverified: count(blobs.unverified), tooLarge: count(blobs.tooLarge) },
     bytes: Object.values(files).reduce((sum, f) => sum + f.bytes, 0),

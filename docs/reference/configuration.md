@@ -39,6 +39,9 @@ token. `atagent logout` forgets a sign-in and keeps the write log.
 | `ATAGENT_HOME` | unset | the state folder. Use a separate one to keep test sign-ins apart from real ones |
 | `XDG_STATE_HOME` | `~/.local/state` | the folder the state folder `atagent` is made in, when `ATAGENT_HOME` is unset |
 | `ATAGENT_NO_BROWSER` | unset | when set to any value, `login` prints the approval address and does not open a browser: the same as `--no-open` |
+| `ATAGENT_KEYCHAIN` | auto (OS keychain) | controls at-rest AES-256-GCM encryption of OAuth sessions in `atagent.db`: `required` refuses to store unencrypted grants if the OS keychain is unavailable; `off` disables keychain encryption |
+| `ATAGENT_MCP_ALLOWED_DIRS` | unset (no files) | path-delimiter-separated directories that `atagent mcp` is allowed to read or write (checked past symlinks). When unset, MCP refuses all local file paths (`PathRefused`) |
+| `ATAGENT_MCP_REQUIRE_ELICITATION` | unset | when set to `1`, `atagent mcp` refuses `--public`, `--confirm`, `--broad`, and `--bulk` calls unless the MCP client supports interactive `elicitation/create` confirmation |
 
 ### Network endpoints and test switches
 

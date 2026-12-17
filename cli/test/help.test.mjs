@@ -136,7 +136,7 @@ test('help limits says what the newer commands do, and no longer that they are m
     live: /"atagent watch" follows new records for a bounded run[\s\S]*public HTTPS server/,
     account: /\(AccountLevel, UseGuardedWrite\)[\s\S]*import a repository[\s\S]*"atagent export"/,
     private: /No files inside a Space, and none in an export of one\./,
-    unchecked: /watch event is not checked either[\s\S]*A label's signature/,
+    unchecked: /watch event or "ls" listing is not checked[\s\S]*A label's signature is checked/,
     types: /schema the person publishes\s+under a\s+domain they control \(atagent schema\)[\s\S]*DNS provider/,
   }
   for (const [what, pattern] of Object.entries(said)) assert.match(limits, pattern, what)

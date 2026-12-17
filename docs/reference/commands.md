@@ -1247,8 +1247,9 @@ Any other value means what its service says. Its declaration
 (atagent get at://<service DID>/app.bsky.labeler.service/self) has
 policies.labelValueDefinitions with a name and a description for each.
 
-A label is a statement by its service, not a fact. This tool does not
-check a label's signature: it shows what the service answered.
+A label is a statement by its service, not a fact. Signed labels are checked
+against the labeler's #atproto_label key (verified: true); invalid signatures
+are dropped and counted in "unverified". Unsigned labels show what was sent.
 
 Errors
   NotALabeler  the account names no labeling service (#atproto_labeler)
@@ -1639,14 +1640,24 @@ runs on. One sign-in per account waits at a time.
 
 Guardrails are the commands' own and work the same here: --public,
 --confirm, the permission checks, the write limit (WriteBudget) and the
-log. The tools also carry hints an app can act on: the ones that only read
+log. Local file paths are refused by default (PathRefused): pass JSON
+inline with "-" and "input", or set ATAGENT_MCP_ALLOWED_DIRS to allow
+specific folders. When the MCP client supports elicitation, --public,
+--confirm, --broad and --bulk calls also ask the host UI to confirm
+before running (set ATAGENT_MCP_REQUIRE_ELICITATION=1 to require it).
+The tools also carry hints an app can act on: the ones that only read
 are marked read-only; create, blob and login add; put, delete, undo,
 space, call, db and logout may replace or delete.
 
 Errors
-  LoginPending     a sign-in for that account is already waiting for the
-                   person. Call atagent_login_wait.
-  NoLoginPending   no sign-in is waiting. Start one with atagent_login.
+  LoginPending           a sign-in for that account is already waiting.
+                         Call atagent_login_wait.
+  NoLoginPending         no sign-in is waiting. Start one with atagent_login.
+  PathRefused            local file access is refused outside
+                         ATAGENT_MCP_ALLOWED_DIRS (unset refuses all files).
+  ConfirmationDeclined   the person declined the host confirmation prompt.
+  ConfirmationRequired   ATAGENT_MCP_REQUIRE_ELICITATION=1 is set and the MCP
+                         client does not support elicitation.
 ```
 
 ## memory

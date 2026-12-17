@@ -31,7 +31,8 @@ More in [Private data (Spaces)](concepts/private-data.md).
 
 ### Sign-in and secrets
 
-- Sign-in grants live in an owner-only SQLite file outside any project. Passwords and tokens never pass through the conversation, and the tool refuses the calls that would print one.
+- Sign-in grants live in an owner-only SQLite file outside any project, encrypted at rest with AES-256-GCM using a per-state-folder master key kept in the OS keychain (macOS Keychain, Linux `secret-tool`, or Windows DPAPI; falls back to mode `0600` with a notice if no keychain is available unless `ATAGENT_KEYCHAIN=required`). Passwords and tokens never pass through the conversation, and the tool refuses the calls that would print one.
+- In MCP server mode, local file paths are refused by default (`PathRefused`) unless explicitly inside `ATAGENT_MCP_ALLOWED_DIRS` (checked past symlinks); JSON records can still be passed inline via `"-"` and `"input"`. When the MCP client supports elicitation, `--public`, `--confirm`, `--broad`, and `--bulk` calls prompt the host UI for human approval (`ATAGENT_MCP_REQUIRE_ELICITATION=1` makes this mandatory).
 - The tool asks for the narrowest permission. A wide one needs `--broad`, and a permission over the account itself (email, handle, keys) is never asked for.
 - A raw call cannot write records, change a Space, change the account or fetch a credential. Any other raw change needs `--confirm` and is logged with what was sent.
 
@@ -41,6 +42,7 @@ More in [Sign-in and permissions](concepts/sign-in-and-permissions.md) and [Loca
 
 - Every record type that `atagent find` and `atagent app` print is re-read from its publisher, whose identity comes from DNS. A directory's own listings of apps are passed on as leads: self-described, not checked, and the help says so.
 - Public reads check HTTPS destinations and refuse redirects by default. File downloads permit one checked storage redirect and verify content against its CID.
+- Public records fetched with `atagent get`, owner endorsements in `atagent agent`, and repository exports verify the account's commit signature and MST proof against the `#atproto` key in its DID document (`RecordUnverified` / `ExportUnverified` on tampered proofs). Signed moderation labels in `atagent labels` are verified against the labeler's `#atproto_label` key, and forged signatures are dropped.
 - A rate limit says how long to wait. An account that was taken down or deactivated is reported as that, and `atagent db sync` drops its mirrored records.
 
 More in [Finding apps](concepts/finding-apps.md).

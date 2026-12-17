@@ -46,9 +46,22 @@ again if the result says `waiting`. Confirm the account with `atagent_status`.
 The server and CLI share grants and logs if they use the same state folder.
 A host can supply a different home or filter environment variables. Check
 [configuration](reference/configuration.md) before signing in twice.
-Only connect trusted local clients. The CLI's audience, confirmation and
-write limits also apply over MCP. A file path or account grant can expose
-private data to the connected client.
+Only connect trusted local clients. The CLI's audience, confirmation, and
+write limits also apply over MCP.
+
+## File access and host confirmation
+
+- **Local file sandbox:** By default, MCP refuses any command that reads or
+  writes a local file path (`PathRefused`). Pass JSON records inline with
+  `"-"` and `"input"`, or set `ATAGENT_MCP_ALLOWED_DIRS` (colon-separated on
+  macOS/Linux, semicolon-separated on Windows) to allow specific directories.
+  Paths are checked past symlinks so links cannot escape allowed folders.
+- **Host confirmation (elicitation):** When an MCP client advertises
+  `elicitation` support, any non-dry-run call carrying `--public`, `--confirm`,
+  `--broad`, or `--bulk` sends an `elicitation/create` prompt to the host UI
+  for human approval before running (`ConfirmationDeclined` if rejected). Set
+  `ATAGENT_MCP_REQUIRE_ELICITATION=1` to refuse those gated calls on clients
+  that do not support elicitation.
 
 ---
 

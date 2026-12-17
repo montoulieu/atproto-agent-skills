@@ -6,6 +6,7 @@ import { describeIdentity } from '../identity.mjs'
 import { isDid } from '../syntax.mjs'
 import { UsageError } from '../errors.mjs'
 import { BSKY_MODERATION, parseAddress, requireLabeler, activeLabels } from '../bluesky.mjs'
+import { verifyLabelSignature } from '../verify.mjs'
 
 const PAGE = 250
 const MAX_PAGES = 4
@@ -50,8 +51,9 @@ Any other value means what its service says. Its declaration
 (atagent get at://<service DID>/app.bsky.labeler.service/self) has
 policies.labelValueDefinitions with a name and a description for each.
 
-A label is a statement by its service, not a fact. This tool does not
-check a label's signature: it shows what the service answered.
+A label is a statement by its service, not a fact. Signed labels are checked
+against the labeler's #atproto_label key (verified: true); invalid signatures
+are dropped and counted in "unverified". Unsigned labels show what was sent.
 
 Errors
   NotALabeler  the account names no labeling service (#atproto_labeler)
@@ -89,12 +91,14 @@ export const command = {
     const answered = []
     const notChecked = []
     let incomplete = false
+    let unverified = 0
     let firstError
     for (const labeler of labelers) {
       try {
         const found = await askLabeler(labeler, uris, ctx)
         labels.push(...found.labels)
         incomplete ||= found.incomplete
+        unverified += found.unverified
         answered.push(labeler)
       } catch (err) {
         firstError ??= err
@@ -106,13 +110,16 @@ export const command = {
     const shown = activeLabels(labels, ctx.now()).map((label) => {
       const out = { val: label.val, src: label.src, cts: label.cts }
       if (label.exp) out.exp = label.exp
+      if (label._verified) out.verified = true
       if (!address.collection) out.on = label.uri === did ? 'account' : 'profile'
       return out
     })
     if (notChecked.length) ctx.stderr(`note: ${notChecked.length} of ${labelers.length} services were not checked (see "notChecked"). Their labels are not known, not absent.\n`)
+    if (unverified) ctx.stderr(`note: ${unverified} label(s) failed signature verification and were dropped.\n`)
     if (incomplete) ctx.stderr(`note: a service had more labels than the ${PAGE * MAX_PAGES} read; there are more.\n`)
     const result = { subject, labels: shown, labelers: answered }
     if (notChecked.length) result.notChecked = notChecked
+    if (unverified) result.unverified = unverified
     if (incomplete) result.incomplete = true
     ctx.print(result)
     return 0
@@ -120,17 +127,27 @@ export const command = {
 }
 
 // One service's labels on these exact addresses. Only labels it signs as its
-// own (src) and on the addresses asked about are kept.
+// own (src) and on the addresses asked about are kept. Signed labels are
+// verified against the labeler's #atproto_label key; invalid signatures are dropped.
 async function askLabeler(labeler, uris, ctx) {
-  const { endpoint } = await requireLabeler(labeler, ctx.net)
+  const { endpoint, signingKey } = await requireLabeler(labeler, ctx.net)
   const labels = []
+  let unverified = 0
   let cursor
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const answer = await xrpcQuery(endpoint, 'com.atproto.label.queryLabels', { uriPatterns: uris, sources: [labeler], limit: PAGE, cursor }, ctx.net)
     const got = Array.isArray(answer?.labels) ? answer.labels : []
-    labels.push(...got.filter((label) => label?.src === labeler && uris.includes(label?.uri)))
+    for (const label of got) {
+      if (label?.src !== labeler || !uris.includes(label?.uri)) continue
+      const check = await verifyLabelSignature(label, signingKey)
+      if (check === 'invalid') {
+        unverified += 1
+        continue
+      }
+      labels.push(check === 'valid' ? { ...label, _verified: true } : label)
+    }
     cursor = answer?.cursor
-    if (got.length < PAGE || !cursor) return { labels, incomplete: false }
+    if (got.length < PAGE || !cursor) return { labels, incomplete: false, unverified }
   }
-  return { labels, incomplete: true }
+  return { labels, incomplete: true, unverified }
 }

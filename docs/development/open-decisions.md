@@ -19,7 +19,7 @@ This register keeps decision numbers stable so links from other docs do not brea
 13. **Dependency advisory** *(Open to recheck).* The CLI overrides Zod to 4.6.7 for GHSA-mrhx-c7xc-m3w5. Recheck the lockfile with `npm audit` before removing the override.
 14. **Whose name the agent writes under in a shared Space** *(Open product decision).* Today the agent signs in as the person, so what it adds to a shared list is the person's record and the other members cannot tell an agent wrote it. The alternative is the agent's own account, added as a member and linked to its owner, which needs somewhere to create agent accounts.
 15. **Schema authority** *(Partially resolved).* A domain owner can publish schemas with `atagent schema publish`. Choosing a shared namespace for portable agent memory remains open.
-16. **Checking public records against the account's signature** *(Open).* A record in a Space is verified against its author's key. A public record is read from the account's own server and trusted as that server's answer. Verifying it needs the repository proof for each read.
+16. **Checking public records against the account's signature** *(Partially resolved).* `atagent get`, `atagent agent` endorsements, and `atagent export` verify repository commit signatures and MST proofs against `#atproto` when available (`RecordUnverified` / `ExportUnverified` on tampered proofs), and `atagent labels` verifies signed labels against `#atproto_label`. Bulk listings (`ls`) and Jetstream `watch` events remain unverified.
 17. **Author and licence** *(Partially resolved).* The licence is MIT OR Apache-2.0. Package author metadata is not set yet.
 
 ---

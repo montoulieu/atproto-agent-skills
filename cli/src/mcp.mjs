@@ -15,6 +15,8 @@
 // instead. Both are served, as the revision allows.
 
 import { Readable } from 'node:stream'
+import { realpathSync } from 'node:fs'
+import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { run, VERSION } from './main.mjs'
 import { BUILT_IN, loadCommands, optionsWith } from './commands.mjs'
 import { OPTIONS } from './options.mjs'
@@ -130,6 +132,82 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const words = (text) => text.split(/\s+/).filter(Boolean).length
 const toolName = (command) => `atagent_${command.replace(/[^A-Za-z0-9_.-]/g, '_')}`
 const accountKey = (who) => String(who).trim().toLowerCase().replace(/^at:\/\//, '').replace(/^@/, '')
+
+// Resolve a path following symlinks on its deepest existing ancestor so a
+// symlinked parent directory or file cannot escape ATAGENT_MCP_ALLOWED_DIRS.
+function resolveReal(target) {
+  const abs = resolve(target)
+  const tail = []
+  let cur = abs
+  for (;;) {
+    try {
+      const real = realpathSync(cur)
+      return tail.length ? join(real, ...tail.reverse()) : real
+    } catch {
+      const parent = dirname(cur)
+      if (parent === cur) return abs
+      tail.push(cur.slice(parent.length).replace(/^[/\\]+/, ''))
+      cur = parent
+    }
+  }
+}
+
+function insideAny(candidate, roots) {
+  const real = resolveReal(candidate)
+  return roots.some((root) => {
+    const rel = relative(root, real)
+    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  })
+}
+
+// Every local file path argument or flag a command would read or write.
+function filePathsOf(command, args, flags) {
+  const paths = []
+  if (['create', 'put', 'validate'].includes(command) && args[1] && args[1] !== '-') paths.push(args[1])
+  if (command === 'blob' && args[0] === 'upload' && args[1]) paths.push(args[1])
+  if (command === 'memory' && args[0] === 'import' && args[1]) paths.push(args[1])
+  if (command === 'schema' && ['check', 'diff', 'publish'].includes(args[0]) && args[1]) paths.push(args[1])
+  if (flags.out !== undefined && flags.out !== null) paths.push(String(flags.out))
+  if (command === 'export' && flags.resume !== undefined && flags.resume !== null) paths.push(String(flags.resume))
+  if (command === 'schema' && flags.against !== undefined && flags.against !== null) paths.push(String(flags.against))
+  if (flags.schema !== undefined && flags.schema !== null) {
+    for (const s of Array.isArray(flags.schema) ? flags.schema : [flags.schema]) paths.push(String(s))
+  }
+  return paths
+}
+
+function checkMcpPaths(command, args, flags, env) {
+  const paths = filePathsOf(command, args, flags)
+  if (!paths.length) return null
+  const raw = String(env.ATAGENT_MCP_ALLOWED_DIRS ?? '')
+    .split(delimiter)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (!raw.length) {
+    return new AtagentError(
+      'PathRefused',
+      `MCP refused local file access for "${paths[0]}": no directories are allowed (ATAGENT_MCP_ALLOWED_DIRS is unset).`,
+      'Use "-" with "input" for JSON records, or set ATAGENT_MCP_ALLOWED_DIRS in the MCP server environment to the directory(s) it may access.',
+    )
+  }
+  const roots = raw.map(resolveReal)
+  const blocked = paths.find((p) => !insideAny(p, roots))
+  if (blocked) {
+    return new AtagentError(
+      'PathRefused',
+      `MCP refused local file access for "${blocked}": it is outside ATAGENT_MCP_ALLOWED_DIRS.`,
+      'Use a path inside ATAGENT_MCP_ALLOWED_DIRS, or pass JSON inline with "-" and "input".',
+    )
+  }
+  return null
+}
+
+const GATED_FLAGS = ['public', 'confirm', 'broad', 'bulk']
+
+function gatedReasons(flags) {
+  if (flags['dry-run'] === true) return []
+  return GATED_FLAGS.filter((name) => flags[name] === true)
+}
 
 function parseJson(text) {
   try {
@@ -289,11 +367,35 @@ export async function serve({
   const active = new Set()
   const cancelled = new Set()
   const inFlight = new Set()
-  // The version "initialize" settled on, for apps that begin with it.
+  const pendingClientRequests = new Map()
+  let nextServerId = 1
+  // The version and client capabilities "initialize" settled on.
   let agreed
+  let initCapabilities = {}
 
   const send = (message) => output.write(JSON.stringify(message) + '\n')
   const failure = (code, message, data) => ({ error: { code, message, ...(data === undefined ? {} : { data }) } })
+
+  function requestClient(method, params, timeoutMs = 300_000) {
+    const id = `atagent-${nextServerId++}`
+    return new Promise((resolveReq, rejectReq) => {
+      const timer = setTimeout(() => {
+        pendingClientRequests.delete(id)
+        rejectReq(new Error(`Client did not answer ${method} in time.`))
+      }, timeoutMs)
+      pendingClientRequests.set(id, {
+        resolve(result) {
+          clearTimeout(timer)
+          resolveReq(result)
+        },
+        reject(err) {
+          clearTimeout(timer)
+          rejectReq(err)
+        },
+      })
+      send({ jsonrpc: '2.0', id, method, params })
+    })
+  }
 
   // --- running a command ---
 
@@ -360,7 +462,11 @@ export async function serve({
     const reads = args.includes('-')
     if (text !== undefined && !reads) return { problem: '"input" is read only where an argument is "-", and no argument is. Put "-" where the command takes a file.' }
     if (reads && text === undefined) return { problem: 'An argument is "-", which means "read standard input", but no "input" was given. Put the record (JSON) in "input".' }
-    return { args, flagArgv, input: text }
+    const normalizedFlags = {}
+    for (const [raw, value] of Object.entries(flags)) {
+      if (value !== null && value !== undefined) normalizedFlags[raw.replace(/^-{1,2}/, '')] = value
+    }
+    return { args, flagArgv, flags: normalizedFlags, input: text }
   }
 
   // Everything after "--" is a word, even one that starts with a dash.
@@ -415,9 +521,47 @@ export async function serve({
     return { texts, structured, isError: code !== 0 }
   }
 
-  async function runCommand(command, given) {
+  async function maybeElicit(command, prepared, clientCaps) {
+    const reasons = gatedReasons(prepared.flags)
+    if (!reasons.length) return null
+    const canElicit = isObject(clientCaps?.elicitation)
+    if (!canElicit) {
+      if (env.ATAGENT_MCP_REQUIRE_ELICITATION === '1') {
+        return new AtagentError(
+          'ConfirmationRequired',
+          `This action (${reasons.map((r) => `--${r}`).join(', ')}) requires interactive host confirmation (ATAGENT_MCP_REQUIRE_ELICITATION=1), which this MCP client does not support.`,
+          'Use an MCP client with elicitation support, or run the command directly in a terminal.',
+        )
+      }
+      return null
+    }
+    const summary = `atagent ${command}${prepared.args.length ? ' ' + prepared.args.join(' ') : ''} ${reasons.map((r) => `--${r}`).join(' ')}`
+    let answer
+    try {
+      answer = await requestClient('elicitation/create', {
+        message: `Approve running "${summary}"?`,
+        requestedSchema: {
+          type: 'object',
+          properties: {
+            confirm: { type: 'boolean', title: 'Approve this action', default: false },
+          },
+          required: ['confirm'],
+        },
+      })
+    } catch (err) {
+      return new AtagentError('ConfirmationDeclined', `Confirmation did not complete: ${err.message}`, 'Nothing was sent. Ask the person before retrying.')
+    }
+    if (answer?.action === 'accept' && answer?.content?.confirm === true) return null
+    return new AtagentError('ConfirmationDeclined', `The person declined "${summary}".`, 'Nothing was sent. Do not retry unless the person asks.')
+  }
+
+  async function runCommand(command, given, clientCaps) {
     const prepared = prepare(command, given)
     if (prepared.problem) return usageResult(command, prepared.problem)
+    const pathErr = checkMcpPaths(command, prepared.args, prepared.flags, env)
+    if (pathErr) return errorResult(pathErr)
+    const elicitErr = await maybeElicit(command, prepared, clientCaps)
+    if (elicitErr) return errorResult(elicitErr)
     return outcomeResult(command, await execute(argvOf(command, prepared), { input: prepared.input }))
   }
 
@@ -459,9 +603,11 @@ export async function serve({
 
   // "atagent login" waits minutes for the person. Here it runs on in the
   // background, and the call returns as soon as the address is out.
-  async function startLogin(given) {
+  async function startLogin(given, clientCaps) {
     const prepared = prepare('login', given)
     if (prepared.problem) return usageResult('login', prepared.problem)
+    const elicitErr = await maybeElicit('login', prepared, clientCaps)
+    if (elicitErr) return errorResult(elicitErr)
     const account = prepared.args[0]
     const key = account === undefined ? undefined : accountKey(account)
     const waiting = key === undefined ? undefined : logins.get(key)
@@ -540,6 +686,7 @@ export async function serve({
     if (!isObject(params)) return failure(INVALID_PARAMS, 'Invalid params: params must be an object')
     if (method === 'initialize') {
       agreed = HANDSHAKE.includes(params.protocolVersion) ? params.protocolVersion : HANDSHAKE[0]
+      initCapabilities = isObject(params.capabilities) ? params.capabilities : {}
       return { result: { protocolVersion: agreed, capabilities: CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } }
     }
     const meta = isObject(params._meta) ? params._meta : {}
@@ -571,8 +718,9 @@ export async function serve({
         if (!tool) return failure(INVALID_PARAMS, `Unknown tool: ${params.name}`)
         const given = params.arguments ?? {}
         if (!isObject(given)) return failure(INVALID_PARAMS, 'Invalid params: "arguments" must be an object')
-        const handler = handlers[tool.name] ?? ((args) => runCommand(tool.command, args))
-        return finish(toolResult(await handler(given), version))
+        const clientCaps = isObject(meta[CAPABILITIES_KEY]) ? meta[CAPABILITIES_KEY] : initCapabilities
+        const handler = handlers[tool.name] ?? ((args) => runCommand(tool.command, args, clientCaps))
+        return finish(toolResult(await handler(given, clientCaps), version))
       }
       default:
         return failure(METHOD_NOT_FOUND, `Method not found: ${method}`)
@@ -593,8 +741,15 @@ export async function serve({
     }
     const validId = (id) => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id))
     if (!isObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
-      // An answer to a request: this server sends none, so there is nothing to match.
-      if (isObject(message) && message.jsonrpc === '2.0' && ('result' in message || 'error' in message)) return
+      if (isObject(message) && message.jsonrpc === '2.0' && ('result' in message || 'error' in message)) {
+        const hit = pendingClientRequests.get(message.id)
+        if (hit) {
+          pendingClientRequests.delete(message.id)
+          if ('error' in message) hit.reject(new Error(message.error?.message ?? 'Client error'))
+          else hit.resolve(message.result)
+        }
+        return
+      }
       return send({ jsonrpc: '2.0', id: validId(message?.id) ? message.id : null, ...failure(INVALID_REQUEST, 'Invalid Request: expected a JSON-RPC 2.0 request or notification') })
     }
     if (!('id' in message)) return notification(message)
