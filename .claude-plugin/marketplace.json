@@ -1,0 +1,16 @@
+{
+  "name": "atproto-agent-skills",
+  "description": "Skills for an agent that lives on atproto and can build apps there.",
+  "owner": {
+    "name": "atproto-agent-skills"
+  },
+  "plugins": [
+    {
+      "name": "atproto-agent-skills",
+      "description": "Identity, sign-in, reading and writing records, private data in Spaces, finding the apps that already exist, and a local database per app, built on the atagent command-line tool.",
+      "source": "./",
+      "version": "0.1.0",
+      "category": "development"
+    }
+  ]
+}

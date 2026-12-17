@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+// Claude Code puts a plugin's bin/ folder on PATH while the plugin is enabled,
+// so this makes `atagent` a bare command for the skills. The tool is in cli/.
+import('../cli/bin/atagent.mjs')

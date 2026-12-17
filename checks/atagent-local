@@ -1,0 +1,14 @@
+#!/bin/sh
+# The atagent tool pointed at the local test network started by start-network.mjs,
+# with a state folder of its own so it never touches real sign-ins.
+here=$(cd "$(dirname "$0")" && pwd)
+export ATAGENT_HOME="${ATAGENT_HOME:-$here/.state}"
+export ATAGENT_PLC_URL="${ATAGENT_PLC_URL:-http://localhost:2582}"
+export ATAGENT_ALLOW_HTTP=1
+# The test network has no DNS, so one account publishes every schema.
+# start-network.mjs writes its DID to network.json.
+if [ -z "$ATAGENT_LEXICON_AUTHORITY" ] && [ -f "$here/network.json" ]; then
+  ATAGENT_LEXICON_AUTHORITY=$(sed -n 's/.*"lexiconAuthority": *"\([^"]*\)".*/\1/p' "$here/network.json")
+  export ATAGENT_LEXICON_AUTHORITY
+fi
+exec node "$here/../cli/bin/atagent.mjs" "$@"

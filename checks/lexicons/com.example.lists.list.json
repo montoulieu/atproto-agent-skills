@@ -1,0 +1,13 @@
+{
+  "lexicon": 1,
+  "id": "com.example.lists.list",
+  "defs": {
+    "main": {
+      "type": "space",
+      "description": "A list that only its owner, or the people its owner adds, can read. For the local test network.",
+      "key": "any",
+      "title": "Example List",
+      "collections": ["com.example.lists.item"]
+    }
+  }
+}

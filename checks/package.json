@@ -1,0 +1,15 @@
+{
+  "name": "atproto-agent-skills-checks",
+  "private": true,
+  "type": "module",
+  "description": "A throwaway local atproto network for trying the atagent tool and the skills end to end.",
+  "scripts": {
+    "network": "node start-network.mjs"
+  },
+  "dependencies": {
+    "@atproto/dev-env": "0.9.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
+  }
+}

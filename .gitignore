@@ -1,0 +1,7 @@
+node_modules/
+# Test passwords and local state made by checks/
+checks/accounts.json
+checks/network.json
+checks/.state/
+checks/*.log
+.DS_Store

@@ -1,0 +1,121 @@
+// Private state: one SQLite database holding sign-in grants and the write log.
+//
+// The directory is owner-only (0700) and the database file is owner-only
+// (0600); both are re-locked on every open. It lives outside any workspace or
+// repository. SQLite is Node's built-in module, so there is nothing to install,
+// and its locking lets several `atagent` processes share the file safely.
+
+import { mkdir, chmod, open } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
+
+export function defaultStateDir(env = process.env) {
+  if (env.ATAGENT_HOME) return env.ATAGENT_HOME
+  const base = env.XDG_STATE_HOME || join(homedir(), '.local', 'state')
+  return join(base, 'atagent')
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS kv (
+    grp        TEXT NOT NULL,
+    key        TEXT NOT NULL,
+    value      TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (grp, key)
+  );
+  CREATE TABLE IF NOT EXISTS writes (
+    seq     INTEGER PRIMARY KEY AUTOINCREMENT,
+    id      TEXT NOT NULL UNIQUE,
+    at      TEXT NOT NULL,
+    op      TEXT NOT NULL,
+    actor   TEXT NOT NULL,
+    uri     TEXT,
+    cid     TEXT,
+    prev    TEXT,
+    undoes  TEXT,
+    detail  TEXT
+  );
+  CREATE INDEX IF NOT EXISTS writes_actor_at ON writes (actor, at);
+  CREATE TABLE IF NOT EXISTS locks (
+    name    TEXT PRIMARY KEY,
+    owner   TEXT NOT NULL,
+    expires INTEGER NOT NULL
+  );
+`
+
+// A lock left by a process that died is taken over after this long. It has
+// to outlast the slowest thing done while holding one: a token refresh, which
+// the OAuth library gives up on after 30 seconds. Any shorter and a second
+// process could start its own refresh while the first is still waiting.
+const LOCK_TTL_MS = 90_000
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export async function openStore(dir = defaultStateDir()) {
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  await chmod(dir, 0o700)
+  const path = join(dir, 'atagent.db')
+  // Create the file owner-only before SQLite touches it, so it is never
+  // readable by anyone else, even for a moment.
+  await (await open(path, 'a', 0o600)).close()
+  await chmod(path, 0o600)
+
+  const db = new DatabaseSync(path)
+  db.exec('PRAGMA busy_timeout = 5000')
+  db.exec(SCHEMA)
+
+  const get = db.prepare('SELECT value FROM kv WHERE grp = ? AND key = ?')
+  const put = db.prepare(
+    'INSERT INTO kv (grp, key, value, updated_at) VALUES (?, ?, ?, ?) ' +
+      'ON CONFLICT (grp, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+  )
+  const del = db.prepare('DELETE FROM kv WHERE grp = ? AND key = ?')
+  const list = db.prepare('SELECT key FROM kv WHERE grp = ? ORDER BY key')
+
+  return {
+    dir,
+    path,
+    db,
+    read(group, key) {
+      const row = get.get(group, key)
+      return row ? JSON.parse(row.value) : undefined
+    },
+    write(group, key, value) {
+      put.run(group, key, JSON.stringify(value), new Date().toISOString())
+    },
+    remove(group, key) {
+      del.run(group, key)
+    },
+    keys(group) {
+      return list.all(group).map((row) => row.key)
+    },
+
+    // Run `fn` while holding a named lock that other `atagent` processes respect.
+    // Refresh tokens are single-use: two processes refreshing the same sign-in
+    // at once would lose it, so the refresh happens under this lock. A lock
+    // whose holder died is taken over once it expires.
+    async withLock(name, fn) {
+      const owner = randomUUID()
+      for (;;) {
+        const taken = db
+          .prepare(
+            'INSERT INTO locks (name, owner, expires) VALUES (?, ?, ?) ' +
+              'ON CONFLICT (name) DO UPDATE SET owner = excluded.owner, expires = excluded.expires ' +
+              'WHERE locks.expires < ?',
+          )
+          .run(name, owner, Date.now() + LOCK_TTL_MS, Date.now())
+        if (taken.changes > 0) break
+        await sleep(25 + Math.random() * 25)
+      }
+      try {
+        return await fn()
+      } finally {
+        db.prepare('DELETE FROM locks WHERE name = ? AND owner = ?').run(name, owner)
+      }
+    },
+    close() {
+      db.close()
+    },
+  }
+}

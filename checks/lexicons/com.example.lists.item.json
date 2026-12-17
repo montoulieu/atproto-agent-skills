@@ -1,0 +1,20 @@
+{
+  "lexicon": 1,
+  "id": "com.example.lists.item",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "One line on a list. For the local test network.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["text", "createdAt"],
+        "properties": {
+          "text": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
+          "done": { "type": "boolean" },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}
