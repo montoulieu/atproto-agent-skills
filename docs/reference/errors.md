@@ -41,6 +41,7 @@ question to put to the person. Three rules cover most codes:
 | `AddressRefused` | [Do not trust it](#do-not-trust-it) |
 | `AlreadyOwner` | [About a Space](#about-a-space) |
 | `AppNotFound` | [Not there](#not-there-an-answer-check-the-name) |
+| `BlobMismatch` | [Do not trust it](#do-not-trust-it) |
 | `BreakingChange` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `BroadScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -335,6 +336,8 @@ question to put to the person. Three rules cover most codes:
   HandleAmbiguous        the handle's DNS names more than one account.
   DidMismatch            a DID document came back under a different id.
   LexiconMismatch        a schema came back under a different name.
+  BlobMismatch           a file came back that is not the one its CID names.
+                         Nothing was saved. Do not use it.
 ```
 
 ## A write that was sent

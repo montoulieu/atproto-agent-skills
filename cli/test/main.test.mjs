@@ -8,6 +8,9 @@ import { XrpcError, xrpcUrl } from '../src/xrpc.mjs'
 import { fakeNet, didDoc, getRecordUrl, xrpcError } from './helpers.mjs'
 import { openStore } from '../src/store.mjs'
 import { appendEntry } from '../src/journal.mjs'
+import { AtagentError } from '../src/errors.mjs'
+import { blobCid } from './carfile.mjs'
+import { cidString } from '../src/car.mjs'
 
 const ALICE = 'did:plc:alice111'
 const PDS = 'https://pds.test'
@@ -994,7 +997,7 @@ test('a raw call cannot upload a file', async () => {
 })
 
 test('blob get saves a file someone published, and never over one that is there', async () => {
-  const cid = 'bafkreiabcabcabcabcabc'
+  const cid = await blobCid(new Uint8Array([9, 8, 7]))
   const net = world({ [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: new Response(new Uint8Array([9, 8, 7]), { headers: { 'content-type': 'image/png' } }) })
   const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
   const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
@@ -1105,4 +1108,66 @@ test('an ordinary record is deleted and undone with --public alone, as before', 
   const session = fakeSession()
   const made = await atagent(['create', NOTE, await recordFile({ text: 'x' }), '--public'], { session })
   assert.equal((await atagent(['undo', made.json.logId, '--public'], { session, home: made.home })).code, 0)
+})
+
+// --- blob get: one redirect to where the file is kept, and the CID checked ---
+
+const redirectTo = (location) => () => {
+  throw Object.assign(new AtagentError('RedirectRefused', 'redirect'), { location })
+}
+
+test('blob get follows one redirect to where the server keeps the file, and checks it', async () => {
+  const bytes = new Uint8Array([1, 2, 3, 4, 5])
+  const cid = await blobCid(bytes)
+  const net = world({
+    [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: redirectTo('https://cdn.files.example/blob?sig=1'),
+    'https://cdn.files.example/blob?sig=1': new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }),
+  })
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.jpg')
+  const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+  assert.equal(res.code, 0, res.stderr)
+  assert.deepEqual([...(await readFile(out))], [...bytes])
+  assert.equal(res.json.contentType, 'image/jpeg')
+})
+
+test('blob get does not follow a second redirect, and saves nothing', async () => {
+  const cid = await blobCid(new Uint8Array([1]))
+  const net = world({
+    [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: redirectTo('https://cdn.files.example/one'),
+    'https://cdn.files.example/one': redirectTo('https://elsewhere.example/two'),
+  })
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.jpg')
+  const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+  assert.equal(res.error.error, 'RedirectRefused')
+  assert.equal(net.requests.some((r) => r.url.startsWith('https://elsewhere.example')), false)
+  await assert.rejects(readFile(out), { code: 'ENOENT' })
+})
+
+test('blob get refuses a file whose bytes do not match the CID it asked for, and saves nothing', async () => {
+  const cid = await blobCid(new Uint8Array([1, 2, 3]))
+  for (const answer of [new Response(new Uint8Array([6, 6, 6])), redirectTo('https://cdn.files.example/x')]) {
+    const net = world({
+      [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: answer,
+      'https://cdn.files.example/x': new Response(new Uint8Array([6, 6, 6])),
+    })
+    const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
+    const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+    assert.equal(res.code, 1)
+    assert.equal(res.error.error, 'BlobMismatch')
+    assert.match(res.error.hint, /Nothing was saved/)
+    await assert.rejects(readFile(out), { code: 'ENOENT' })
+  }
+})
+
+test('blob get takes only a CID it can check the file against', async () => {
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
+  const net = world()
+  // Cut short, and a whole one whose hash (BLAKE3) this tool does not check.
+  const blake3 = cidString(Uint8Array.from([0x01, 0x55, 0x1e, 0x20, ...new Uint8Array(32)]))
+  for (const cid of ['bafkreiabcabcabcabcabc', blake3]) {
+    const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+    assert.equal(res.code, 2, cid)
+    assert.match(res.stderr, /CID/)
+  }
+  assert.equal(net.requests.filter((r) => r.url.includes('getBlob')).length, 0)
 })
