@@ -248,6 +248,49 @@ export function rpcAllows(granted, { nsid, aud }) {
   return false
 }
 
+// The same refusal for one method on one service. The hint names it with
+// --rpc and --aud; signing in again keeps everything else already granted.
+export function rpcScopeMissing(session, { nsid, aud, what, also }) {
+  return new AtagentError(
+    'ScopeMissing',
+    `The current sign-in does not allow ${what ?? `calling ${nsid} on ${aud}`}.`,
+    `The person has to approve this. Ask them, then sign in again: atagent login ${session.handle ?? session.did} --rpc ${nsid} --aud ${aud}${also ? `. ${also}` : ''}`,
+  )
+}
+
+// Permission sets (atproto permission spec). A grant can name a set an app
+// publishes, include:<nsid>?aud=<did>%23<service id>; what it allows is in the
+// set's Lexicon (type "permission-set"), resolved like any other. An rpc
+// permission there with inheritAud takes the include's aud; one with its own
+// aud keeps it. One with both, or with inheritAud and no aud to inherit, is
+// invalid and ignored. Sets allow no wildcard methods.
+export function includedSets(granted) {
+  const out = []
+  for (const scope of String(granted ?? '').split(/\s+/)) {
+    const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope)
+    if (!match || !isNsid(match[1])) continue
+    out.push({ nsid: match[1], aud: new URLSearchParams(match[2] ?? '').get('aud') ?? undefined })
+  }
+  return out
+}
+
+export function permissionSetAllowsRpc(set, includeAud, { nsid, aud }) {
+  if (set?.type !== 'permission-set' || !Array.isArray(set.permissions)) return false
+  for (const permission of set.permissions) {
+    if (permission?.type !== 'permission' || permission.resource !== 'rpc') continue
+    if (!Array.isArray(permission.lxm) || !permission.lxm.includes(nsid)) continue
+    let allowed
+    if (permission.inheritAud === true) {
+      if (permission.aud !== undefined || !includeAud) continue
+      allowed = includeAud
+    } else {
+      allowed = permission.aud
+    }
+    if (allowed === '*' || allowed === aud) return true
+  }
+  return false
+}
+
 export function blobScopes(kinds = []) {
   return kinds.map((kind) => {
     if (!MIME.test(kind)) throw new AtagentError('Usage', `Not a kind of file: ${kind}`, '--blob takes a media type such as image/*, image/png or video/mp4.')
