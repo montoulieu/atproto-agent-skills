@@ -3,19 +3,30 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { GENERAL, COMMANDS, TOPICS } from '../src/help.mjs'
+import { loadCommands, generalSection, errorsSection } from '../src/commands.mjs'
 
-const pages = { general: GENERAL('0.0.0'), ...COMMANDS, ...TOPICS }
+// The commands kept in their own modules count as much as the built-in ones.
+const modules = await loadCommands()
+const moduleCommands = Object.fromEntries(modules.map((c) => [c.name, c.help]))
+const moduleTopics = Object.assign({}, ...modules.map((c) => c.topics ?? {}))
+const errorsPage = [TOPICS.errors, errorsSection(modules)].filter(Boolean).join('\n')
+const generalPage = [GENERAL('0.0.0'), generalSection(modules)].filter(Boolean).join('\n')
+const pages = { general: generalPage, ...COMMANDS, ...TOPICS, ...moduleCommands, ...moduleTopics, errors: errorsPage }
 
 // Every error code the source can raise, read from the source itself.
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
 function raisedCodes() {
   const codes = new Set()
-  for (const file of readdirSync(SRC).filter((f) => f.endsWith('.mjs') && f !== 'help.mjs')) {
+  const files = [
+    ...readdirSync(SRC).filter((f) => f.endsWith('.mjs') && f !== 'help.mjs'),
+    ...readdirSync(SRC + 'commands/').filter((f) => f.endsWith('.mjs')).map((f) => 'commands/' + f),
+  ]
+  for (const file of files) {
     for (const m of readFileSync(SRC + file, 'utf8').matchAll(/AtagentError\(\s*'([A-Za-z]+)'/g)) codes.add(m[1])
   }
   return [...codes].sort()
 }
-const listedCodes = () => [...TOPICS.errors.matchAll(/^  ([A-Z][A-Za-z]+)\b/gm)].map((m) => m[1])
+const listedCodes = () => [...errorsPage.matchAll(/^  ([A-Z][A-Za-z]+)\b/gm)].map((m) => m[1])
 
 test('every help line fits a terminal 80 columns wide', () => {
   const long = Object.entries(pages).flatMap(([name, text]) => text.split('\n').filter((line) => line.length > 80).map((line) => `${name}: ${line}`))
@@ -23,7 +34,7 @@ test('every help line fits a terminal 80 columns wide', () => {
 })
 
 test('the list of commands names every command that has a help page', () => {
-  for (const name of Object.keys(COMMANDS)) {
+  for (const name of [...Object.keys(COMMANDS), ...Object.keys(moduleCommands)]) {
     if (name === 'resolve') continue
     assert.match(pages.general, new RegExp(`atagent ${name}\\b`), `"atagent ${name}" is missing from the general help`)
   }

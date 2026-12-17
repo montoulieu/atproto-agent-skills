@@ -16,7 +16,9 @@ import { xrpcQuery, xrpcUrl, readXrpcResponse, getRecord, XrpcError } from './xr
 import { scopeFor, spaceScopes, checkScopes, rpcScopes, rpcAllows, blobScopes, isServiceRef, scopeMissing, blobAllows } from './scope.mjs'
 import { appendEntry, readEntries, countSince } from './journal.mjs'
 import { createRecord, updateRecord, deleteRecord, undoEntry, UNDECLARED_NOTE } from './records.mjs'
-import { AtagentError } from './errors.mjs'
+import { AtagentError, UsageError } from './errors.mjs'
+import { loadCommands, optionsWith, generalSection, errorsSection } from './commands.mjs'
+import { OPTIONS } from './options.mjs'
 import * as oauth from './oauth.mjs'
 import * as appdb from './appdb.mjs'
 import { describeApp, collectionUse, findApps } from './apps.mjs'
@@ -26,61 +28,6 @@ import * as spaces from './spaces.mjs'
 
 export const VERSION = '0.1.0'
 
-const OPTIONS = {
-  as: { type: 'string' },
-  public: { type: 'boolean' },
-  'dry-run': { type: 'boolean' },
-  'if-cid': { type: 'string' },
-  'no-validate': { type: 'boolean' },
-  'as-dated': { type: 'boolean' },
-  schema: { type: 'string', multiple: true },
-  rkey: { type: 'string' },
-  limit: { type: 'string' },
-  cursor: { type: 'string' },
-  reverse: { type: 'boolean' },
-  since: { type: 'string' },
-  host: { type: 'string' },
-  proxy: { type: 'string' },
-  scope: { type: 'string' },
-  broad: { type: 'boolean' },
-  rpc: { type: 'string', multiple: true },
-  aud: { type: 'string' },
-  blob: { type: 'string', multiple: true },
-  create: { type: 'string', multiple: true },
-  update: { type: 'string', multiple: true },
-  delete: { type: 'string', multiple: true },
-  write: { type: 'string', multiple: true },
-  name: { type: 'string' },
-  'no-open': { type: 'boolean' },
-  only: { type: 'boolean' },
-  timeout: { type: 'string' },
-  ttl: { type: 'string' },
-  max: { type: 'string' },
-  confirm: { type: 'boolean' },
-  bulk: { type: 'boolean' },
-  type: { type: 'string' },
-  out: { type: 'string' },
-  space: { type: 'string' },
-  mine: { type: 'boolean' },
-  author: { type: 'string' },
-  read: { type: 'boolean' },
-  'read-own': { type: 'boolean' },
-  manage: { type: 'string', multiple: true },
-  authority: { type: 'string' },
-  key: { type: 'string' },
-  members: { type: 'boolean' },
-  personal: { type: 'boolean' },
-  'read-only': { type: 'boolean' },
-  'can-write': { type: 'boolean' },
-  'show-members': { type: 'boolean' },
-  'anyone-can-read': { type: 'boolean' },
-  'members-only': { type: 'boolean' },
-  'hide-members': { type: 'boolean' },
-  help: { type: 'boolean', short: 'h' },
-  version: { type: 'boolean' },
-}
-
-class UsageError extends Error {}
 
 const WRITE_BUDGET = 100
 const WRITE_WINDOW_MS = 10 * 60_000
@@ -107,12 +54,12 @@ const MEDIA_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', g
 const SPACE_MAX_ARGS = { ls: 0, show: 1, create: 1, add: 2, remove: 2, policy: 1, delete: 1 }
 const HAS_DRY_RUN = ['create', 'put', 'delete', 'undo']
 
-function checkShape(command, args, flags) {
+function checkShape(command, args, flags, mod) {
   if (flags.version) throw new UsageError('--version goes alone: atagent --version')
-  if (flags['dry-run'] && !HAS_DRY_RUN.includes(command)) {
+  if (flags['dry-run'] && !HAS_DRY_RUN.includes(command) && !mod?.dryRun) {
     throw new UsageError(`"atagent ${command}" has no dry run, so nothing was done. --dry-run is only for create, put, delete and undo.`)
   }
-  const max = command === 'space' ? 1 + (SPACE_MAX_ARGS[args[0]] ?? Infinity) : MAX_ARGS[command]
+  const max = command === 'space' ? 1 + (SPACE_MAX_ARGS[args[0]] ?? Infinity) : mod ? moduleMax(mod, args) : MAX_ARGS[command]
   if (max !== undefined && args.length > max) {
     const extra = args.slice(max).join(' ')
     throw new UsageError(`"atagent ${command}" takes at most ${max} ${max === 1 ? 'word' : 'words'} after its name, so it does one thing at a time. Left over: ${extra}`)
@@ -121,6 +68,14 @@ function checkShape(command, args, flags) {
   if ((command === 'put' || command === 'delete') && flags.space !== undefined) {
     throw new UsageError(`The record address already says where the record is. --space is only for "atagent create".`)
   }
+}
+
+// A module's limit on words after its name: one number, or one per subcommand.
+function moduleMax(mod, args) {
+  if (mod.maxArgs === undefined) return undefined
+  if (typeof mod.maxArgs === 'number') return mod.maxArgs
+  const sub = mod.maxArgs[args[0]]
+  return sub === undefined ? undefined : 1 + sub
 }
 
 // A request that never got an answer: the host could not be found or
@@ -392,11 +347,42 @@ export async function run(argv, io = {}) {
     return who
   }
 
+  // What a command kept in its own module gets to work with (src/commands.mjs).
+  const contextFor = () => ({
+    env,
+    net,
+    io,
+    flags,
+    print,
+    stdout,
+    stderr,
+    getStore,
+    getSession,
+    spaceSession,
+    log,
+    withinBudget,
+    writeDeps,
+    actor,
+    didOf,
+    noteUnconfirmed,
+    readJsonInput: (source) => readJsonInput(source, io),
+    loadSchemas,
+    parseDuration,
+    parseSince,
+    parseFields,
+    scopeFromFlags,
+    now: () => io.now?.() ?? new Date(),
+    AtagentError,
+    UsageError,
+    VERSION,
+  })
+
   let flags = {}
   try {
+    const commands = io.commands ?? (await loadCommands(undefined, OPTIONS))
     let parsed
     try {
-      parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true })
+      parsed = parseArgs({ args: argv, options: optionsWith(OPTIONS, commands), allowPositionals: true, strict: true })
     } catch (err) {
       throw new UsageError(err.message)
     }
@@ -404,15 +390,21 @@ export async function run(argv, io = {}) {
     const [command, ...args] = parsed.positionals
 
     if (flags.version && argv.length === 1) return stdout(`${VERSION}\n`), 0
-    if (!command && !flags.version) return stdout(GENERAL(VERSION)), 0
+    const general = () => [GENERAL(VERSION), generalSection(commands)].filter(Boolean).join('\n')
+    if (!command && !flags.version) return stdout(general()), 0
     if (command === 'help' || flags.help) {
       const topic = command === 'help' ? args[0] : command
-      if (!topic) return stdout(GENERAL(VERSION)), 0
-      const page = COMMANDS[topic] ?? TOPICS[topic]
+      if (!topic) return stdout(general()), 0
+      const mod = commands.find((c) => c.name === topic)
+      const page =
+        topic === 'errors'
+          ? [TOPICS.errors, errorsSection(commands)].filter(Boolean).join('\n')
+          : (COMMANDS[topic] ?? TOPICS[topic] ?? mod?.help ?? commands.find((c) => c.topics?.[topic])?.topics[topic])
       if (!page) throw new UsageError(`Unknown command: ${topic}`)
-      return stdout(page + '\n'), 0
+      return stdout(page.replace(/\n*$/, '\n')), 0
     }
-    checkShape(command, args, flags)
+    const mod = commands.find((c) => c.name === command)
+    checkShape(command, args, flags, mod)
     if (net.testSettings?.length) stderr(`note: test settings in use (${net.testSettings.join(', ')}): this is not the real network.\n`)
 
     switch (command) {
@@ -798,6 +790,7 @@ export async function run(argv, io = {}) {
       }
 
       default:
+        if (mod) return await mod.run(args, flags, contextFor())
         throw new UsageError(`Unknown command: ${command}`)
     }
   } catch (err) {
