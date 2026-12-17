@@ -553,6 +553,10 @@ atagent status
 Who is signed in. For each account: name, handle, did, scope (what it may do),
 usable, and when the current token expires (it renews by itself). usable:false
 means the person must approve again; the hint has the command.
+
+A server may write the granted permission differently from what was asked,
+or grant less. Then "requestedScope" and a "scopeNote" are printed too (after
+"atagent login" as well): go by "scope", which is what was granted.
 ```
 
 ## logout
@@ -837,6 +841,9 @@ It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
 not say which version was written (CannotUndo).
 
+Putting an old value back is not checked against the schema again, since
+it passed when it was first written: the result says so in "validationNote".
+
 Undoing a change or a delete puts the old value back, and the log keeps old
 values for 14 days. After that, or once "atagent log forget" has dropped
 it, the undo is refused (UndoExpired) and nothing is sent. Look at the
@@ -985,7 +992,8 @@ A ScopeMissing error's hint has the exact command to ask the person for.
 
 space ls prints { spaces: [{ space, type, owner, key, own, from }] }.
 "from": "sign-in" means the sign-in names that Space; no server confirmed it
-exists. A sign-in for one Space cannot list any others.
+exists. A sign-in for one Space cannot list any others. A "note" says when
+the sign-in covers only the person's own Spaces, so others' are not listed.
 
 space show prints
   youAre       owner, member, or unknown (the sign-in cannot tell)
