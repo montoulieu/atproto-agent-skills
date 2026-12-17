@@ -248,6 +248,15 @@ test('export of a Space whose member could not be checked says so and is not com
   assert.equal(manifest.incomplete[0].author, BOB)
 })
 
+test('export of a Space without permission to read all of it says what to ask for, and not --mine', async () => {
+  const w = await spaceWithItems()
+  const session = w.session(BOB, { scope: `atproto space:${TYPE}?authority=${ALICE}&skey=groceries&action=read_self` })
+  const res = await atagent(['export', SPACE, '--out', join(await folder(), 'x')], { net: w.net, session })
+  assert.equal(res.error.error, 'ScopeMissing')
+  assert.match(res.error.hint, /action=read"/)
+  assert.doesNotMatch(res.error.hint, /--mine/, 'export has no --mine')
+})
+
 test('export of a Space needs a sign-in, and is never resumed', async () => {
   const w = await spaceWithItems()
   const unsigned = await atagent(['export', SPACE, '--out', join(await folder(), 'x')], { net: w.net })

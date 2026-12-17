@@ -8,6 +8,9 @@ import { XrpcError, xrpcUrl } from '../src/xrpc.mjs'
 import { fakeNet, didDoc, getRecordUrl, xrpcError } from './helpers.mjs'
 import { openStore } from '../src/store.mjs'
 import { appendEntry } from '../src/journal.mjs'
+import { AtagentError } from '../src/errors.mjs'
+import { blobCid } from './carfile.mjs'
+import { cidString } from '../src/car.mjs'
 
 const ALICE = 'did:plc:alice111'
 const PDS = 'https://pds.test'
@@ -619,6 +622,17 @@ test('a word too many is an error, not something dropped', async () => {
   assert.equal((await atagent(['status', 'extra'])).code, 2)
 })
 
+test('a command that takes no words says so, not "at most 0 words"', async () => {
+  for (const [args, name] of [[['status', 'extra'], 'status'], [['log', 'extra'], 'log'], [['space', 'ls', 'extra'], 'space ls']]) {
+    const res = await atagent(args)
+    assert.equal(res.code, 2, args.join(' '))
+    assert.doesNotMatch(res.stderr, /at most 0/, args.join(' '))
+    assert.ok(res.stderr.includes(`"atagent ${name}" takes no words after its name`), res.stderr)
+  }
+  assert.match((await atagent(['whois', 'a', 'b'])).stderr, /"atagent whois" takes at most 1 word after its name/)
+  assert.match((await atagent(['space', 'show', 'a', 'b'])).stderr, /"atagent space show" takes at most 1 word after its name/)
+})
+
 test('--version is not obeyed in the middle of another command', async () => {
   const session = fakeSession()
   const res = await atagent(['delete', `at://${ALICE}/${NOTE}/one`, '--public', '--version'], { session })
@@ -983,7 +997,7 @@ test('a raw call cannot upload a file', async () => {
 })
 
 test('blob get saves a file someone published, and never over one that is there', async () => {
-  const cid = 'bafkreiabcabcabcabcabc'
+  const cid = await blobCid(new Uint8Array([9, 8, 7]))
   const net = world({ [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: new Response(new Uint8Array([9, 8, 7]), { headers: { 'content-type': 'image/png' } }) })
   const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
   const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
@@ -1020,4 +1034,140 @@ test('a server that says the sign-in does not cover a call gets a hint to ask th
   assert.equal(res.error.error, 'ScopeMissingError')
   assert.match(res.error.hint, /ask the person/i)
   assert.match(res.error.hint, /atagent login/)
+})
+
+// --- a schema is published with "atagent schema publish", and taking one
+// back needs the person's yes ---
+
+const SCHEMA = 'com.atproto.lexicon.schema'
+const schemaUri = `at://${ALICE}/${SCHEMA}/${NOTE}`
+
+test('create and put refuse a schema record and point to schema publish, whatever the flags', async () => {
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  const file = await recordFile(noteSchema)
+  const around = ['--no-validate', '--bulk', '--confirm']
+  for (const args of [
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE],
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE, ...around],
+    ['create', SCHEMA, file, '--public', '--rkey', NOTE, '--dry-run'],
+    ['create', 'COM.ATPROTO.lexicon.schema', file, '--public', '--rkey', NOTE],
+    ['create', SCHEMA, file, '--space', SPACE_URI.split('/').slice(0, 4).join('/')],
+    ['put', schemaUri, file, '--public'],
+    ['put', schemaUri, file, '--public', ...around],
+    ['put', `at://alice.test/${SCHEMA}/${NOTE}`, file, '--public'],
+  ]) {
+    const res = await atagent(args, { session })
+    assert.equal(res.code, 1, `${args.join(' ')}: ${res.stderr}`)
+    assert.equal(res.error.error, 'UseSchemaPublish', args.join(' '))
+    assert.ok(res.error.hint.includes('atagent schema publish <file> --as <who> --confirm'), res.error.hint)
+    assert.match(res.error.hint, /DNS/)
+    assert.match(res.error.hint, /break/)
+  }
+  assert.equal(session.calls.length, 0)
+})
+
+test('undoing a write to a published schema needs --confirm as well as --public', async () => {
+  const value = { $type: SCHEMA, ...noteSchema }
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  session.db.set(NOTE, value)
+  const cid = `cid-${JSON.stringify(value).length}`
+  const { home, ids } = await logWith([
+    [{ op: 'create', as: ALICE, uri: schemaUri, cid }, '2026-12-16T10:00:00Z'],
+    [{ op: 'update', as: ALICE, uri: schemaUri, cid, prev: { cid: 'cid-old', value } }, '2026-12-16T10:00:00Z'],
+  ])
+  for (const id of ids) {
+    const refused = await atagent(['undo', id, '--public'], { session, home })
+    assert.equal(refused.code, 1)
+    assert.equal(refused.error.error, 'ConfirmNeeded')
+    assert.match(refused.error.message, /published schema/)
+    assert.match(refused.error.hint, /Apps may rely on it/)
+    assert.match(refused.error.hint, /--public --confirm/)
+  }
+  assert.equal(session.calls.length, 0)
+  const looked = await atagent(['undo', ids[0], '--public', '--dry-run'], { session, home })
+  assert.equal(looked.code, 0, looked.stderr)
+  assert.equal(session.db.size, 1)
+  const done = await atagent(['undo', ids[0], '--public', '--confirm'], { session, home })
+  assert.equal(done.code, 0, done.stderr)
+  assert.equal(session.db.size, 0)
+})
+
+test('deleting a published schema needs --confirm as well as --public', async () => {
+  const session = fakeSession({ scope: `atproto repo:${SCHEMA}` })
+  session.db.set(NOTE, { $type: SCHEMA, ...noteSchema })
+  const refused = await atagent(['delete', schemaUri, '--public'], { session })
+  assert.equal(refused.error.error, 'ConfirmNeeded')
+  assert.match(refused.error.hint, /Apps may rely on it/)
+  assert.equal(session.calls.length, 0)
+  const done = await atagent(['delete', schemaUri, '--public', '--confirm'], { session })
+  assert.equal(done.code, 0, done.stderr)
+  assert.equal(session.db.size, 0)
+})
+
+test('an ordinary record is deleted and undone with --public alone, as before', async () => {
+  const session = fakeSession()
+  const made = await atagent(['create', NOTE, await recordFile({ text: 'x' }), '--public'], { session })
+  assert.equal((await atagent(['undo', made.json.logId, '--public'], { session, home: made.home })).code, 0)
+})
+
+// --- blob get: one redirect to where the file is kept, and the CID checked ---
+
+const redirectTo = (location) => () => {
+  throw Object.assign(new AtagentError('RedirectRefused', 'redirect'), { location })
+}
+
+test('blob get follows one redirect to where the server keeps the file, and checks it', async () => {
+  const bytes = new Uint8Array([1, 2, 3, 4, 5])
+  const cid = await blobCid(bytes)
+  const net = world({
+    [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: redirectTo('https://cdn.files.example/blob?sig=1'),
+    'https://cdn.files.example/blob?sig=1': new Response(bytes, { headers: { 'content-type': 'image/jpeg' } }),
+  })
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.jpg')
+  const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+  assert.equal(res.code, 0, res.stderr)
+  assert.deepEqual([...(await readFile(out))], [...bytes])
+  assert.equal(res.json.contentType, 'image/jpeg')
+})
+
+test('blob get does not follow a second redirect, and saves nothing', async () => {
+  const cid = await blobCid(new Uint8Array([1]))
+  const net = world({
+    [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: redirectTo('https://cdn.files.example/one'),
+    'https://cdn.files.example/one': redirectTo('https://elsewhere.example/two'),
+  })
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.jpg')
+  const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+  assert.equal(res.error.error, 'RedirectRefused')
+  assert.equal(net.requests.some((r) => r.url.startsWith('https://elsewhere.example')), false)
+  await assert.rejects(readFile(out), { code: 'ENOENT' })
+})
+
+test('blob get refuses a file whose bytes do not match the CID it asked for, and saves nothing', async () => {
+  const cid = await blobCid(new Uint8Array([1, 2, 3]))
+  for (const answer of [new Response(new Uint8Array([6, 6, 6])), redirectTo('https://cdn.files.example/x')]) {
+    const net = world({
+      [xrpcUrl(PDS, 'com.atproto.sync.getBlob', { did: ALICE, cid })]: answer,
+      'https://cdn.files.example/x': new Response(new Uint8Array([6, 6, 6])),
+    })
+    const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
+    const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+    assert.equal(res.code, 1)
+    assert.equal(res.error.error, 'BlobMismatch')
+    assert.match(res.error.hint, /Nothing was saved/)
+    await assert.rejects(readFile(out), { code: 'ENOENT' })
+  }
+})
+
+test('blob get takes only a CID it can check the file against', async () => {
+  const out = join(await mkdtemp(join(tmpdir(), 'atagent-blobget-')), 'pic.png')
+  const net = world()
+  // Cut short, and a whole one whose hash (BLAKE3) this tool does not check.
+  const blake3 = cidString(Uint8Array.from([0x01, 0x55, 0x1e, 0x20, ...new Uint8Array(32)]))
+  for (const cid of ['bafkreiabcabcabcabcabc', blake3]) {
+    const res = await atagent(['blob', 'get', 'alice.test', cid, '--out', out], { net })
+    assert.equal(res.code, 2, cid)
+    assert.match(res.stderr, /CID/)
+  }
+  assert.equal(net.requests.filter((r) => r.url.includes('getBlob')).length, 0)
 })

@@ -41,6 +41,7 @@ question to put to the person. Three rules cover most codes:
 | `AddressRefused` | [Do not trust it](#do-not-trust-it) |
 | `AlreadyOwner` | [About a Space](#about-a-space) |
 | `AppNotFound` | [Not there](#not-there-an-answer-check-the-name) |
+| `BlobMismatch` | [Do not trust it](#do-not-trust-it) |
 | `BreakingChange` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
 | `BroadScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -138,6 +139,7 @@ question to put to the person. Three rules cover most codes:
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `Usage` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseGuardedWrite` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `UseSchemaPublish` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseSpaceCommand` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `WriteBudget` | [Needs the person](#needs-the-person) |
 | `WriteNotApplied` | [A write that was sent](#a-write-that-was-sent) |
@@ -157,8 +159,10 @@ question to put to the person. Three rules cover most codes:
   FileNotFound           no file at that path. Give a path that exists, or
                          "-" to read the record from standard input.
   FileTooLarge           a file to upload or save is over 100 MB.
-  FileExists             "blob get --out" names a file that is already
-                         there. Nothing was written.
+  FileExists             there is already a file at the path given to
+                         "blob get --out", "schema new" or "memory export".
+                         Nothing was written. Give a path that is free.
+                         (A folder for "atagent export": OutNotEmpty.)
   InvalidRecord          the record does not fit its schema, or a mention,
                          link or tag in its text sits on the wrong words.
                          The message names the field. Fix the record.
@@ -175,6 +179,10 @@ question to put to the person. Three rules cover most codes:
   UseGuardedWrite        "atagent call" does not write, import or clear
                          records. Use create, put or delete, which check,
                          read back and log.
+  UseSchemaPublish       create and put do not write a schema
+                         (com.atproto.lexicon.schema). Use "atagent schema
+                         publish <file> --as <who> --confirm": it checks
+                         DNS and refuses a change that breaks the schema.
   InvalidRecordKey       the record key is not a valid key, or not the kind
                          the schema asks for. The hint says which to use.
   InvalidScope           --scope has a permission the protocol does not
@@ -216,7 +224,7 @@ question to put to the person. Three rules cover most codes:
                          Node cannot keep a query inside one database file,
                          so app databases are off; everything else works.
   CollectionTooLarge     too many records to mirror. Use the app's own
-                         search ("atagent app"), or raise --max-records.
+                         search ("atagent app"), or raise --max.
 ```
 
 ## Needs the person
@@ -238,9 +246,9 @@ question to put to the person. Three rules cover most codes:
                          uploads, raw calls and changes to a Space. Stop
                          and tell the person what was written. --bulk only
                          if they want the rest done.
-  ConfirmNeeded          the step deletes, takes access away, or cannot be
-                         checked or undone. Make sure the person wants it,
-                         then pass --confirm.
+  ConfirmNeeded          the step deletes, takes access away, withdraws a
+                         published schema, or cannot be checked or undone.
+                         Make sure the person wants it, then pass --confirm.
   NotSignedIn            nobody is signed in, or not as that account. See
                          "atagent status", then "atagent login".
   AccountAmbiguous       more than one account is signed in. Use the one
@@ -318,14 +326,18 @@ question to put to the person. Three rules cover most codes:
                          public https (plain http, a private or local
                          address). Nothing was sent. Treat the account that
                          named it with suspicion.
-  RedirectRefused        a server answered with a redirect. atagent never
-                         follows one.
+  RedirectRefused        a server answered with a redirect, which atagent
+                         does not follow. Only a file fetched by its CID
+                         ("blob get", "export") is followed one step, to a
+                         public https address, and checked against the CID.
   HandleUnverified       the handle points at an account that does not claim
                          it. Nothing was changed. Use the DID the person
                          confirms.
   HandleAmbiguous        the handle's DNS names more than one account.
   DidMismatch            a DID document came back under a different id.
   LexiconMismatch        a schema came back under a different name.
+  BlobMismatch           a file came back that is not the one its CID names.
+                         Nothing was saved. Do not use it.
 ```
 
 ## A write that was sent

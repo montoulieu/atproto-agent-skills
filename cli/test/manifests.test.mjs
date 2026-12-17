@@ -100,3 +100,13 @@ test('the Gemini context file sends the agent to atproto-start and to the bundle
   assert.match(text, /cli\/dist\/atagent\.mjs/)
   assert.match(text, /atagent_\*/)
 })
+
+test('the tool says the same version as the plugin, and so do its package and lockfile', async () => {
+  const { VERSION } = await import('../src/main.mjs')
+  const { version } = await json('plugin.json')
+  assert.equal(VERSION, version, 'VERSION in cli/src/main.mjs')
+  assert.equal((await json('cli/package.json')).version, version, 'cli/package.json')
+  const lock = await json('cli/package-lock.json')
+  assert.equal(lock.version, version, 'cli/package-lock.json')
+  assert.equal(lock.packages[''].version, version, 'cli/package-lock.json, its root package')
+})

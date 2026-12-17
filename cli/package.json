@@ -1,6 +1,6 @@
 {
   "name": "atagent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "atagent: the command-line tool an agent uses to act on atproto.",
   "license": "MIT OR Apache-2.0",
   "private": true,
@@ -30,6 +30,8 @@
     "@atproto/space": "0.1.1"
   },
   "devDependencies": {
+    "@atproto/lex-cbor": "0.1.12",
+    "@atproto/lex-data": "0.1.12",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "esbuild": "0.28.2"

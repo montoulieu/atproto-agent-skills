@@ -276,4 +276,6 @@ test('watch space without permission to read the whole Space says what to ask fo
   const session = w.session(BOB, { scope: `atproto space:${TYPE}?authority=${ALICE}&skey=groceries&action=read_self` })
   const res = await atagent(['watch', 'space', SPACE], { w, session })
   assert.equal(res.error.error, 'ScopeMissing')
+  assert.match(res.error.hint, /action=read"/)
+  assert.doesNotMatch(res.error.hint, /--mine/, 'watch has no --mine')
 })

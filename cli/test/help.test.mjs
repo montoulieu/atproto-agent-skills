@@ -121,3 +121,50 @@ test('help errors says an account nobody named is the person\'s choice, not the 
   assert.match(entry, /ask/)
   assert.doesNotMatch(entry, /tell the person which one you used/)
 })
+
+// --- after the newer commands: what the pages say has to stay true ---
+
+test('help limits says what the newer commands do, and no longer that they are missing', () => {
+  const limits = TOPICS.limits
+  for (const gone of [/No groups/, /No stream of new records/, /cannot make a new type/, /No files inside a Space\.$/m]) assert.doesNotMatch(limits, gone)
+  const said = {
+    moderation: /atagent labels[\s\S]*atagent report[\s\S]*cannot be withdrawn[\s\S]*does not block,\s+mute/,
+    memory: /"atagent memory" keeps what the agent learns on this machine only[\s\S]*LooksSecret/,
+    groups: /Groups \(beta\)\. "atagent group"[\s\S]*sign-in as the group itself/,
+    dm: /"atagent dm" reads and sends one-to-one[\s\S]*cannot be unsent/,
+    together: /Agents working together\. There is no agreed standard/,
+    live: /"atagent watch" follows new records for a bounded run[\s\S]*public HTTPS server/,
+    account: /\(AccountLevel, UseGuardedWrite\)[\s\S]*import a repository[\s\S]*"atagent export"/,
+    private: /No files inside a Space, and none in an export of one\./,
+    unchecked: /watch event is not checked either[\s\S]*A label's signature/,
+    types: /schema the person publishes\s+under a\s+domain they control \(atagent schema\)[\s\S]*DNS provider/,
+  }
+  for (const [what, pattern] of Object.entries(said)) assert.match(limits, pattern, what)
+  assert.match(limits, /No Space whose members an app decides/)
+})
+
+test('help login says the person approves in a browser on the computer the tool runs on', () => {
+  assert.doesNotMatch(COMMANDS.login, /another device/)
+  assert.match(COMMANDS.login, /http:\/\/127\.0\.0\.1:<port>/)
+  assert.match(COMMANDS.login, /same computer/)
+})
+
+test('help errors names the flag and the commands each code is about as they are', () => {
+  assert.doesNotMatch(TOPICS.errors, /--max-records/)
+  assert.match(TOPICS.errors, /CollectionTooLarge[^]*?raise --max\b/)
+  const at = TOPICS.errors.indexOf('  FileExists')
+  const entry = TOPICS.errors.slice(at, TOPICS.errors.indexOf('\n  InvalidRecord ', at))
+  for (const cmd of ['"blob get --out"', '"schema new"', '"memory export"']) assert.ok(entry.includes(cmd), `${cmd} in: ${entry}`)
+})
+
+test('help scope sends you to whois for a service, which shows them, and not to app', () => {
+  assert.doesNotMatch(COMMANDS.scope, /app <name>"? and/)
+  assert.match(COMMANDS.scope, /"atagent whois <did>" shows/)
+})
+
+test('help errors says a redirect is followed one step only for a file checked against its CID', () => {
+  const at = TOPICS.errors.indexOf('  RedirectRefused')
+  const entry = TOPICS.errors.slice(at, at + 400)
+  assert.match(entry, /one step/)
+  assert.match(entry, /CID/)
+})

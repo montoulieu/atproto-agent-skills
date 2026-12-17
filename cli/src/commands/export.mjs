@@ -13,10 +13,10 @@ import { xrpcUrl, readXrpcResponse, XrpcError } from '../xrpc.mjs'
 import { isSpaceUri, parseSpaceUri } from '../aturi.mjs'
 import { summarizeRepo, matchesCid, parseCid, sha256 } from '../car.mjs'
 import { openSpace } from '../spaces.mjs'
+import { fetchBlob } from '../blobfetch.mjs'
 
 const FORMAT = 'atagent-export/1'
 const CAR_TIMEOUT_MS = 30 * 60_000
-const BLOB_TIMEOUT_MS = 5 * 60_000
 const MAX_BLOB_BYTES = 100 * 1024 * 1024
 // Past this the archive is kept but not read back to count its records.
 const MAX_SUMMARY_BYTES = 1024 * 1024 * 1024
@@ -150,20 +150,6 @@ async function listBlobs(who, net) {
     cursor = body.cursor
   }
   return [...new Set(cids)]
-}
-
-// Many servers hand a file out from storage elsewhere, by a redirect. It is
-// asked for there once, under the same rules as any request (https, a public
-// address); a second redirect is not followed. What comes back is checked
-// against its CID either way, so where it came from cannot change it.
-async function fetchBlob(net, url) {
-  const init = { signal: AbortSignal.timeout(BLOB_TIMEOUT_MS) }
-  try {
-    return await net.fetch(url, init)
-  } catch (err) {
-    if (err?.code !== 'RedirectRefused' || !err.location) throw err
-    return net.fetch(err.location, { signal: AbortSignal.timeout(BLOB_TIMEOUT_MS) })
-  }
 }
 
 const isMissing = (err) => err instanceof XrpcError && (['BlobNotFound', 'RecordNotFound', 'NotFound'].includes(err.error) || err.status === 404)
@@ -305,7 +291,7 @@ async function exportSpace(address, dir, ctx) {
   const where = parseSpaceUri(address)
   if (where.author) throw new ctx.UsageError(`Give the Space, not a record in it: atagent export ${where.space} --out <dir>`)
   const session = await ctx.spaceSession(where.space)
-  const reader = await openSpace({ space: where.space, session, net: ctx.net })
+  const reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
   const writers = [...(await reader.writers())].sort((a, b) => (b === where.authority) - (a === where.authority) || (a < b ? -1 : 1))
   await prepare(dir, { resume: false }, ctx)
   await mkdir(join(dir, 'members'), { recursive: true, mode: 0o700 })

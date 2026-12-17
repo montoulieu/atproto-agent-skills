@@ -220,7 +220,7 @@ export const isServiceRef = (text) => typeof text === 'string' && SERVICE.test(t
 
 export function rpcScopes({ methods = [], aud }) {
   if (!isServiceRef(aud)) {
-    throw new AtagentError('Usage', '--rpc needs --aud: the one service the method may be sent to.', 'A service is a DID and a service id, such as did:web:api.example.com#example_appview. "atagent app <name>" and "atagent whois <did>" show them.')
+    throw new AtagentError('Usage', '--rpc needs --aud: the one service the method may be sent to.', 'A service is a DID and a service id, such as did:web:api.example.com#example_appview. "atagent whois <did>" shows the services a DID names.')
   }
   return methods.map((nsid) => {
     if (!isNsid(nsid)) throw new AtagentError('Usage', `Not a method name: ${nsid}`, 'A method is a name like app.example.feed.getThings.')
@@ -264,14 +264,24 @@ export function rpcScopeMissing(session, { nsid, aud, what, also }) {
 // permission there with inheritAud takes the include's aud; one with its own
 // aud keeps it. One with both, or with inheritAud and no aud to inherit, is
 // invalid and ignored. Sets allow no wildcard methods.
-export function includedSets(granted) {
+
+// Every include: grant, read once for both questions asked of them below:
+// the set's name, and each aud the grant gives (one, normally).
+function includeGrants(granted) {
   const out = []
   for (const scope of String(granted ?? '').split(/\s+/)) {
     const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope)
-    if (!match || !isNsid(match[1])) continue
-    out.push({ nsid: match[1], aud: new URLSearchParams(match[2] ?? '').get('aud') ?? undefined })
+    if (match) out.push({ set: match[1], auds: new URLSearchParams(match[2] ?? '').getAll('aud') })
   }
   return out
+}
+
+// The sets granted, each with its audience, for a caller that reads the
+// set's published schema to see what it covers.
+export function includedSets(granted) {
+  return includeGrants(granted)
+    .filter(({ set }) => isNsid(set))
+    .map(({ set, auds }) => ({ nsid: set, aud: auds[0] }))
 }
 
 export function permissionSetAllowsRpc(set, includeAud, { nsid, aud }) {
@@ -300,14 +310,9 @@ export function permissionSetAllowsRpc(set, includeAud, { nsid, aud }) {
 // permissions take the audience from the grant (aud) counts only for that
 // service; one that names its own audience is asked for with no aud.
 export function includeAllows(granted, { set, aud }) {
-  for (const scope of String(granted ?? '').split(/\s+/)) {
-    const match = /^include:([^?]+)(?:\?(.*))?$/.exec(scope)
-    if (!match || match[1] !== set) continue
-    if (aud === undefined) return true
-    const auds = new URLSearchParams(match[2] ?? '').getAll('aud')
-    if (auds.length === 1 && (auds[0] === '*' || auds[0] === aud)) return true
-  }
-  return false
+  return includeGrants(granted).some(
+    (grant) => grant.set === set && (aud === undefined || (grant.auds.length === 1 && (grant.auds[0] === '*' || grant.auds[0] === aud))),
+  )
 }
 
 export function blobScopes(kinds = []) {

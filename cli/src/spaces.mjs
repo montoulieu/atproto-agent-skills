@@ -87,10 +87,12 @@ function spaceOf(space) {
   return { space: parsed.space, authority: parsed.authority, type: parsed.type, skey: parsed.skey }
 }
 
-function requireRead(session, where, action) {
+// suggestMine: the caller has --mine ("atagent ls"), which reads only this
+// account's own records and works without reading the whole Space.
+function requireRead(session, where, action, { suggestMine = false } = {}) {
   if (spaceScopeAllows(session.scope, session.did, { ...where, action })) return
   if (action === 'read') {
-    throw scopeMissing(session, `reading everyone's records in ${where.space}`, spaceScopes({ ...where, read: 'all' }), "For this account's own records only, add --mine.")
+    throw scopeMissing(session, `reading everyone's records in ${where.space}`, spaceScopes({ ...where, read: 'all' }), suggestMine ? "For this account's own records only, add --mine." : undefined)
   }
   throw scopeMissing(session, `reading ${where.space}`, spaceScopes({ ...where, read: 'own' }))
 }
@@ -177,9 +179,9 @@ function toRecord(where, author, { collection, rkey, cid, value }) {
 }
 
 // Get a credential for the whole Space. The returned reader fetches with it.
-export async function openSpace({ space, session, net }) {
+export async function openSpace({ space, session, net, suggestMine = true }) {
   const where = spaceOf(space)
-  requireRead(session, where, 'read')
+  requireRead(session, where, 'read', { suggestMine })
 
   const refused = (err) => {
     if (isXrpc(err, 'SpaceDeleted')) return new AtagentError('SpaceDeleted', `${where.space} has been deleted by its owner.`)
@@ -495,7 +497,7 @@ export async function getSpaceRecord({ uri, session, net }) {
   if (!parsed.author) throw new AtagentError('InvalidUri', `Not a record address: ${uri}`, 'A record in a Space is at:space/<owner>/<type>/<key>/<author>/<collection>/<record key>. To list a Space: atagent ls <space>.')
   const where = spaceOf(uri)
   if (parsed.author !== session.did) {
-    const reader = await openSpace({ space: where.space, session, net })
+    const reader = await openSpace({ space: where.space, session, net, suggestMine: false })
     return reader.record(parsed.author, parsed.collection, parsed.rkey)
   }
   requireRead(session, where, 'read_self')
