@@ -369,9 +369,9 @@ With --space the result also has "space", and in a Space someone else owns:
 Do not invent values for required fields you do not have (an id from an app's
 catalogue, for example). Ask the person or leave the write undone.
 
-A schema (com.atproto.lexicon.schema) is not written here, with any flags:
-"atagent schema publish" checks DNS and refuses a breaking change
-(UseSchemaPublish).
+A schema (com.atproto.lexicon.schema) is never written here, whatever the
+flags (UseSchemaPublish): use "atagent schema publish", which checks DNS
+and refuses a breaking change.
 
 ${WRITE_ERRORS}
   RecordExists           a different record already has this key

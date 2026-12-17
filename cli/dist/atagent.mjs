@@ -40698,9 +40698,9 @@ With --space the result also has "space", and in a Space someone else owns:
 Do not invent values for required fields you do not have (an id from an app's
 catalogue, for example). Ask the person or leave the write undone.
 
-A schema (com.atproto.lexicon.schema) is not written here, with any flags:
-"atagent schema publish" checks DNS and refuses a breaking change
-(UseSchemaPublish).
+A schema (com.atproto.lexicon.schema) is never written here, whatever the
+flags (UseSchemaPublish): use "atagent schema publish", which checks DNS
+and refuses a breaking change.
 
 ${WRITE_ERRORS}
   RecordExists           a different record already has this key
@@ -44004,9 +44004,10 @@ publish  writes the schema to the signed-in account's public repository, as
          sent unless: check finds no errors (SchemaInvalid), DNS names this
          account (DnsNotSet, with the record to add), and a new version
          breaks nothing published (BreakingChange). Then it is written like
-         any record: checked, read back and logged. "atagent undo ...
-         --public --confirm" takes it back, but anyone who read it may keep
-         a copy. create and put do not write schemas (UseSchemaPublish).
+         any record: checked, read back and logged. Taking it back needs
+         "atagent undo <log-id> --public --confirm", and anyone who read it
+         may keep a copy. create and put never write a schema
+         (UseSchemaPublish).
   --confirm       the person's yes. A schema is public and lasting: anyone
                   can read it, apps may rely on it, and the name is bound to
                   it for good. --public alone is not enough. Tell the person
