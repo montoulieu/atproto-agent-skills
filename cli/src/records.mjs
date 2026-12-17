@@ -24,7 +24,7 @@ import { parseAtUri, formatAtUri, parseSpaceUri, formatSpaceUri, isSpaceUri } fr
 import { newTid } from './tid.mjs'
 import { scopeAllows, scopeFor, spaceScopeAllows, spaceScopes, hasBareSpaceGrant, scopeMissing } from './scope.mjs'
 import { XrpcError, isRecordNotFound } from './xrpc.mjs'
-import { undoPlan } from './journal.mjs'
+import { undoPlan, UNDO_WINDOW_MS } from './journal.mjs'
 import { AtagentError } from './errors.mjs'
 import { isNsid, isRecordKey, isTid } from './syntax.mjs'
 
@@ -481,6 +481,20 @@ export async function deleteRecord({ uri, ackPublic, dryRun, expectCid, undoes }
   return { uri, as: session.did, ...where, deleted: true, verified, ...log }
 }
 
+function undoExpired(entry) {
+  const why =
+    entry.prev.dropped === 'forgotten'
+      ? 'it was dropped from the log at the person\'s request (atagent log forget)'
+      : `the log keeps old values for ${UNDO_WINDOW_MS / 86_400_000} days, and this write is older`
+  const inSpace = isSpaceUri(entry.uri)
+  const { collection, rkey, space } = inSpace ? parseSpaceUri(entry.uri) : parseAtUri(entry.uri)
+  const hint =
+    entry.op === 'update'
+      ? `Nothing was sent. Look at the record as it is now: atagent get ${entry.uri}. If the person has the old version (a copy, or the app it came from), write it back with "atagent put".`
+      : `Nothing was sent. The record stays deleted. If the person has a copy of it, make it again: atagent create ${collection} <file> ${inSpace ? `--space ${space}` : '--public'} --rkey ${rkey}`
+  return new AtagentError('UndoExpired', `Log entry ${entry.id} cannot be undone: the value ${entry.uri} had before it is gone, because ${why}.`, hint)
+}
+
 // Reverse one logged write. Refuses if the record is no longer at the version
 // that write left it at.
 export async function undoEntry({ entry, ackPublic, dryRun }, deps) {
@@ -495,6 +509,9 @@ export async function undoEntry({ entry, ackPublic, dryRun }, deps) {
   if ((entry.op === 'create' || entry.op === 'update') && !entry.cid) {
     throw new AtagentError('CannotUndo', `The log entry ${entry.id} does not say which version was written, so a later change could not be told apart from it.`, `Look at the record and change it by hand if the person wants: atagent get ${entry.uri}`)
   }
+  // Putting the old value back needs the old value, and the log keeps it
+  // only for a while.
+  if ((entry.op === 'update' || entry.op === 'delete') && entry.prev && entry.prev.value == null) throw undoExpired(entry)
   const plan = undoPlan(entry)
   const common = { ackPublic, dryRun, undoes: entry.id, skipValidation: true }
   let result

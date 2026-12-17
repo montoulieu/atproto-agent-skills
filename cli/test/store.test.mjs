@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, stat, chmod, readdir } from 'node:fs/promises'
+import { mkdtemp, stat, chmod, readdir, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore } from '../src/store.mjs'
-import { appendEntry, readEntries, undoPlan } from '../src/journal.mjs'
+import { appendEntry, readEntries, undoPlan, dropValues, heldValues, UNDO_WINDOW_MS } from '../src/journal.mjs'
 
 async function tempDir() {
   return join(await mkdtemp(join(tmpdir(), 'atagent-test-')), 'state')
@@ -125,6 +125,86 @@ test('readEntries can look one entry up by id', async () => {
   appendEntry(store, { op: 'create', as: 'did:plc:me', uri: 'at://did:plc:me/a.b.c/1', cid: 'c1' })
   const wanted = appendEntry(store, { op: 'create', as: 'did:plc:me', uri: 'at://did:plc:me/a.b.c/2', cid: 'c2' })
   assert.deepEqual(readEntries(store, { id: wanted.id }).map((e) => e.uri), ['at://did:plc:me/a.b.c/2'])
+})
+
+// --- old values are kept for the undo window, then dropped ---
+
+const ME = 'did:plc:me'
+const day = (d) => new Date(`2026-11-${String(d).padStart(2, '0')}T12:00:00.000Z`)
+const changed = (rkey, text) => ({ op: 'update', as: ME, uri: `at://${ME}/a.b.c/${rkey}`, cid: `new-${rkey}`, prev: { cid: `old-${rkey}`, value: { text } } })
+const removed = (rkey, text) => ({ op: 'delete', as: ME, uri: `at://${ME}/a.b.c/${rkey}`, cid: null, prev: { cid: `old-${rkey}`, value: { text } } })
+
+test('the undo window is 14 days', () => {
+  assert.equal(UNDO_WINDOW_MS, 14 * 24 * 60 * 60 * 1000)
+})
+
+test('an old value past the undo window is dropped when the store is opened; the entry and both versions stay', async () => {
+  const dir = await tempDir()
+  const first = await openStore(dir)
+  const old = appendEntry(first, changed('1', 'old text'), day(1))
+  const gone = appendEntry(first, removed('2', 'deleted text'), day(1))
+  const recent = appendEntry(first, changed('3', 'recent text'), day(3))
+  const made = appendEntry(first, { op: 'create', as: ME, uri: `at://${ME}/a.b.c/4`, cid: 'c4', prev: null }, day(1))
+  first.close()
+
+  const store = await openStore(dir, { now: new Date(day(1).getTime() + UNDO_WINDOW_MS + 60_000) })
+  const byId = Object.fromEntries(readEntries(store).map((e) => [e.id, e]))
+  assert.deepEqual(byId[old.id].prev, { cid: 'old-1', value: null, dropped: 'expired' })
+  assert.equal(byId[old.id].cid, 'new-1')
+  assert.equal(byId[old.id].uri, old.uri)
+  assert.deepEqual(byId[gone.id].prev, { cid: 'old-2', value: null, dropped: 'expired' })
+  assert.deepEqual(byId[recent.id].prev, { cid: 'old-3', value: { text: 'recent text' } })
+  assert.deepEqual(byId[made.id].prev, null)
+  store.close()
+})
+
+test('an old value past the undo window is dropped when the log is written', async () => {
+  const store = await openStore(await tempDir())
+  const old = appendEntry(store, changed('1', 'old text'), day(1))
+  appendEntry(store, changed('2', 'new text'), day(16))
+  const [back] = readEntries(store, { id: old.id })
+  assert.deepEqual(back.prev, { cid: 'old-1', value: null, dropped: 'expired' })
+  store.close()
+})
+
+test('a dropped value is gone from the database file, not only hidden', async () => {
+  // SQLite leaves a shrunk row's old bytes in the page's free space unless
+  // told otherwise, so the log here is big enough for that to happen.
+  const dir = await tempDir()
+  const first = await openStore(dir)
+  appendEntry(first, changed('1', `the-secret-grocery-list ${'milk '.repeat(1000)}`), day(1))
+  appendEntry(first, changed('2', `the-secret-shopping-list ${'eggs '.repeat(40)}`), day(1))
+  for (let i = 3; i < 40; i++) appendEntry(first, changed(String(i), `still in the window ${'tea '.repeat(40)}`), day(10))
+  first.close()
+  const file = () => readFile(join(dir, 'atagent.db'))
+  assert.ok((await file()).includes('the-secret-grocery-list'))
+  assert.ok((await file()).includes('the-secret-shopping-list'))
+  const store = await openStore(dir, { now: day(20) })
+  store.close()
+  assert.ok(!(await file()).includes('the-secret-grocery-list'))
+  assert.ok(!(await file()).includes('the-secret-shopping-list'))
+  assert.ok((await file()).includes('still in the window'))
+})
+
+test('dropValues drops the old value of one entry, or of every entry before a moment, and says which', async () => {
+  const store = await openStore(await tempDir(), { now: day(10) })
+  const a = appendEntry(store, changed('1', 'a'), day(5))
+  const b = appendEntry(store, removed('2', 'b'), day(6))
+  const c = appendEntry(store, changed('3', 'c'), day(9))
+  appendEntry(store, { op: 'create', as: ME, uri: `at://${ME}/a.b.c/4`, cid: 'c4', prev: null }, day(5))
+  appendEntry(store, { op: 'space', as: ME, uri: `at:space/${ME}/a.b.list/k`, action: 'remove', member: 'did:plc:bob', prev: { read: true, write: false } }, day(5))
+
+  assert.deepEqual(heldValues(store, { id: a.id }), [a.id])
+  assert.deepEqual(dropValues(store, { id: a.id, reason: 'forgotten' }), [a.id])
+  assert.deepEqual(readEntries(store, { id: a.id })[0].prev, { cid: 'old-1', value: null, dropped: 'forgotten' })
+  assert.deepEqual(dropValues(store, { id: a.id, reason: 'forgotten' }), [], 'nothing left to drop')
+
+  assert.deepEqual(heldValues(store, { before: day(8) }), [b.id])
+  assert.deepEqual(dropValues(store, { before: day(8), reason: 'forgotten' }), [b.id])
+  assert.deepEqual(readEntries(store, { id: c.id })[0].prev.value, { text: 'c' })
+  const space = readEntries(store).find((e) => e.op === 'space')
+  assert.deepEqual(space.prev, { read: true, write: false }, 'a change to a Space keeps what it needs to be reversed')
+  store.close()
 })
 
 test('undoPlan for a create is a delete guarded by the written version', () => {

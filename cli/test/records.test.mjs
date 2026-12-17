@@ -265,6 +265,27 @@ test('undoEntry of a delete puts the record back under the same key', async () =
   assert.deepEqual(session.db.get(`${COLLECTION}/n1`), note('keep me'))
 })
 
+test('undoEntry of a delete whose old value was dropped sends nothing and says how to make the record again', async () => {
+  const session = fakeSession()
+  const d = deps(session)
+  const gone = { id: 'j9', op: 'delete', as: ME, uri: `at://${ME}/${COLLECTION}/n1`, cid: null, prev: { cid: 'cid-old', value: null, dropped: 'expired' } }
+  await assert.rejects(undoEntry({ entry: gone, ackPublic: true }, d), (err) => {
+    assert.equal(err.code, 'UndoExpired')
+    assert.match(err.message, /14 days/)
+    assert.ok(err.hint.includes(`atagent create ${COLLECTION} <file> --public --rkey n1`), err.hint)
+    return true
+  })
+  const SPACE = `at:space/${ME}/com.example.lists.list/groceries`
+  const inSpace = { ...gone, uri: `${SPACE}/${ME}/${COLLECTION}/n2`, prev: { cid: 'cid-old', value: null, dropped: 'forgotten' } }
+  await assert.rejects(undoEntry({ entry: inSpace }, d), (err) => {
+    assert.equal(err.code, 'UndoExpired')
+    assert.match(err.message, /log forget/)
+    assert.ok(err.hint.includes(`atagent create ${COLLECTION} <file> --space ${SPACE} --rkey n2`), err.hint)
+    return true
+  })
+  assert.equal(session.calls.length, 0)
+})
+
 test('undoEntry refuses when the record has changed since the logged write', async () => {
   const session = fakeSession()
   const d = deps(session)

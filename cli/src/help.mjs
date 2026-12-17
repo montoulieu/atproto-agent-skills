@@ -386,8 +386,8 @@ ${WRITE_ERRORS}
 
 Replace an existing record with the JSON given. The whole record is replaced,
 so start from "atagent get" and change what needs changing. Needs "update"
-permission. The previous value is kept in the log, so "atagent undo" restores
-it.
+permission. The previous value is kept in the log for 14 days, so "atagent
+undo" restores it.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag: the address says where it is. In a Space each
@@ -408,8 +408,8 @@ ${WRITE_ERRORS}
                [--if-cid CID] [--bulk]
 
 Delete a record. Needs "delete" permission. The deleted value is kept in the
-log, so "atagent undo" can put it back. Deleting does not recall copies other
-services already made.
+log for 14 days, so "atagent undo" can put it back. Deleting does not recall
+copies other services already made.
 
 A public record (at://...) needs --public. A record in a Space
 (at:space/...) takes no flag. In a Space each member can delete only their
@@ -419,19 +419,40 @@ that version (see "atagent help put").
 
 ${WRITE_ERRORS}`,
 
-  log: `atagent log [--since 7d|12h|DATE] [--as WHO]
+  log: `atagent log [--since 7d|12h|DATE] [--as WHO] [--values]
+atagent log forget <log-id> --confirm
+atagent log forget --older-than 7d|12h --confirm
 
 What this tool has written, oldest first. Each entry: id, at, op (create,
 update, delete, space, blob or call), as (the account), uri, cid, and prev
-(the value before, when there was one). A raw call is kept with the fields
-that were sent. An entry with outcome "unknown" is an attempt whose answer
-never came back: it may or may not have happened, so look before repeating
-it. Use it to answer "what did you write on my
+(the version before, when there was one: its cid and value). A raw call is
+kept with the fields that were sent. An entry with outcome "unknown" is an
+attempt whose answer never came back: it may or may not have happened, so
+look before repeating it. Use it to answer "what did you write on my
 account?". It records only writes made with this tool on this machine.
 
 Records in a Space are logged the same way, with their at:space/ address. A
 change to a Space itself has op "space" and an action: create, add, remove,
-policy or delete.`,
+policy or delete.
+
+Private values. The log is kept on this machine, and anyone who can run
+atagent here as this user can read it, with no sign-in. So the old value of
+a record in a Space is shown as "(private: atagent log --values)"; its cid
+stays.
+  --values       show those values too. Only when the person wants to see
+                 them, and do not repeat them where others can read.
+
+How long. The old value is what "atagent undo" puts back, and it is kept
+for 14 days. After that it is dropped from the file: prev keeps its cid,
+value becomes null and "dropped" says "expired". The entry itself stays, so
+the log still says what was written and when; only undo stops working
+(UndoExpired). A create keeps no old value, so it can be undone later.
+
+atagent log forget drops old values now, for one entry or for every write
+older than a span. The entries stay, with "dropped": "forgotten". Those
+writes can never be undone, so it needs --confirm: tell the person first.
+Prints { dropped, ids }: how many values were dropped, and from which
+entries. It covers every account in this machine's log.`,
 
   undo: `atagent undo <log-id> [--public] [--dry-run] [--bulk]
 
@@ -447,6 +468,12 @@ With --dry-run it prints "wouldUndo" and the request, and changes nothing.
 It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
 not say which version was written (CannotUndo).
+
+Undoing a change or a delete puts the old value back, and the log keeps old
+values for 14 days. After that, or once "atagent log forget" has dropped
+it, the undo is refused (UndoExpired) and nothing is sent. Look at the
+record as it is now and tell the person; if they have the old version, it
+can be written back with "atagent put" or "atagent create".
 
 Undoing a create needs "delete" permission; the others need "update" or
 "create". A raw call (op "call") cannot be undone. Neither can a change to a
@@ -884,6 +911,11 @@ Nothing was sent: fix what you gave and run it again
   CannotUndo             raw calls and changes to a Space are not undone
                          automatically. The hint has the reversing command
                          when there is one.
+  UndoExpired            the old value that undo would put back is gone:
+                         the log keeps it for 14 days, or "atagent log
+                         forget" dropped it. Nothing was sent. Look at the
+                         record now; the hint says how to write it back if
+                         the person has a copy.
   NodeTooOld             this Node cannot keep a query inside one database
                          file, so "atagent db" is off. Everything else works.
   CollectionTooLarge     too many records to mirror. Use the app's own

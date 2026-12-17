@@ -152,6 +152,22 @@ test('put, delete and undo work on a record in a Space without --public', async 
   assert.equal(w.repos.get(`${SPACE}|${BOB}`).has(`${ITEM}/3kbbb`), false)
 })
 
+test('the log does not show what a record in a Space said unless asked, and undo still works', async () => {
+  const w = await world()
+  const session = w.session(BOB, { scope: full })
+  const uri = `${SPACE}/${BOB}/${ITEM}/3kbbb`
+  const put = await atagent(['put', uri, await tmpFile('r.json', item('decaf')), '--no-validate'], { w, session })
+  assert.equal(put.code, 0, put.stderr)
+  const log = await atagent(['log'], { home: put.home })
+  assert.doesNotMatch(log.stdout, /coffee/)
+  assert.equal(log.json[0].prev.value, '(private: atagent log --values)')
+  assert.ok(log.json[0].prev.cid)
+  assert.match((await atagent(['log', '--values'], { home: put.home })).stdout, /coffee/)
+  const undone = await atagent(['undo', put.json.logId], { w, session, home: put.home })
+  assert.equal(undone.code, 0, undone.stderr)
+  assert.equal(w.repos.get(`${SPACE}|${BOB}`).get(`${ITEM}/3kbbb`).text, 'coffee')
+})
+
 test('ls on a Space lists everyone’s records, or only the account’s own with --mine', async () => {
   const w = await world()
   const session = w.session(BOB, { scope: full })

@@ -79,6 +79,17 @@ test('the help says that undo, Space changes and raw calls count toward the writ
   assert.match(COMMANDS.undo, /--bulk/)
 })
 
+test('the help for log and undo says how long old values are kept, how to see and drop them', () => {
+  assert.match(COMMANDS.log, /14 days/)
+  assert.match(COMMANDS.log, /--values/)
+  assert.match(COMMANDS.log, /atagent log forget <log-id>/)
+  assert.match(COMMANDS.log, /--older-than/)
+  assert.match(COMMANDS.log, /--confirm/)
+  assert.match(COMMANDS.undo, /14 days/)
+  assert.match(COMMANDS.undo, /UndoExpired/)
+  assert.match(TOPICS.errors, /^  UndoExpired /m)
+})
+
 test('help errors explains every error code the tool can raise', () => {
   const listed = new Set(listedCodes())
   assert.deepEqual(raisedCodes().filter((code) => !listed.has(code)), [])
