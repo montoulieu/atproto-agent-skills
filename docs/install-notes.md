@@ -16,10 +16,17 @@ has no public home yet, so `<owner>/<repo>` and `<git URL>` stand for it.
 - Verified: a fresh `git clone` of the branch (no `cli/node_modules`) runs
   `node cli/dist/atagent.mjs --version`, `bin/atagent --version`,
   `atagent skills path` and a live `atagent whois atproto.com`.
-- The MCP server needs `cli/src/commands/mcp.mjs` (another branch). Until it
-  is merged and the bundle rebuilt (`npm run build` in `cli/`), every host
-  lists the `atagent` MCP server but it fails to start (`Unknown command: mcp`).
-  Nothing here verified a running MCP server in any host.
+- The MCP server needs `cli/src/commands/mcp.mjs` (on `release-prep`, not on
+  this branch). Until it is merged and the bundle rebuilt (`npm run build` in
+  `cli/`), every host lists the `atagent` MCP server but it fails to start
+  (`Unknown command: mcp`).
+- Trial merge of `release-prep` into this branch (scratch clone only), rebuilt:
+  `node cli/dist/atagent.mjs mcp` answers `initialize` and `tools/list` (26
+  tools, longest name 18 characters) and a live `atagent_whois atproto.com`.
+  Claude Code (`claude mcp list`) and Gemini CLI (`gemini mcp list`) both
+  report the plugin's `atagent` server as Connected. Codex and Antigravity
+  have no health check from the command line; Codex shows the expanded
+  command, which is the one that answered the handshake.
 - Skills tell the agent to run `atagent ...`. Only Claude Code puts the plugin's
   `bin/` on PATH. Elsewhere the agent runs the tool by path, or uses the MCP
   tools. Note for the skills owner: `skills/atproto-start/SKILL.md` still says
@@ -69,14 +76,27 @@ Verified (throwaway `CLAUDE_CONFIG_DIR`):
 - A directory marketplace is read in place (no copy). `bin/atagent --version`
   works there with no `node_modules`.
 
+- After the trial merge: `claude mcp list` shows
+  `plugin:atproto-agent-skills:atagent: node <repo>/cli/dist/atagent.mjs mcp -
+  ✔ Connected`.
+
 Not verified: install from a git URL; `--plugin-dir`; a session using the
-skills (that would start a model session); the MCP server running.
+skills (that would start a model session).
 
 Notes:
-- `.mcp.json` at the repo root is also Claude Code's project-scope MCP file. A
-  contributor who opens this repo itself in Claude Code may be offered a
-  project server `atagent` whose `${CLAUDE_PLUGIN_ROOT}` is not set there.
-  Decline it. (Not checked.)
+- `.mcp.json` at the repo root is also Claude Code's project-scope MCP file.
+  Checked: run inside this repo, `claude mcp list` also shows a project server
+  `atagent: node ${CLAUDE_PLUGIN_ROOT}/cli/dist/atagent.mjs mcp - Pending
+  approval`, with the warning "Missing environment variables:
+  CLAUDE_PLUGIN_ROOT". Contributors should decline it. Declaring the server in
+  `.claude-plugin/plugin.json` (`mcpServers`) instead of `.mcp.json` removes
+  it: checked, the plugin's server is then Connected inside and outside the
+  repo, and no project server appears. `${CLAUDE_PLUGIN_ROOT:-.}` does not
+  work: the plugin's server then becomes `node ./cli/dist/atagent.mjs` and
+  fails outside the repo.
+- After the merge, `claude plugin validate .` adds a warning that `CLAUDE.md`
+  at the plugin root is not loaded as context (harmless; it is for
+  contributors).
 - claude.ai Chat and Cowork refuse a plugin with a top-level `bin/` (from the
   research notes, not checked here).
 
@@ -136,8 +156,11 @@ Verified (throwaway `HOME`):
   `gemini extensions list`: `atproto-agent-skills (0.2.0)`, context file
   `GEMINI.md`, MCP server `atagent`, the eight agent skills with their
   descriptions. The installed copy's bundle runs.
+- After the trial merge: `gemini mcp list` shows `atagent (from
+  atproto-agent-skills): node <HOME>/.gemini/extensions/atproto-agent-skills/
+  cli/dist/atagent.mjs mcp (stdio) - Connected`.
 
-Not verified: `link`; install from git; the MCP server running; a session.
+Not verified: `link`; install from git; a session.
 
 Note: Gemini passes only safe variables (HOME, PATH, TMPDIR...) to MCP
 servers. `ATAGENT_HOME` or `XDG_STATE_HOME` set in the shell do not reach the
@@ -161,14 +184,17 @@ Verified (throwaway `HOME`):
     docs say such files can stay.
   - "tools with names longer than 31 characters won't load": tool names get
     the prefix `mcp_atproto-agent-skills_atagent_` (33 characters) and the
-    limit is 64. Keep every MCP tool name at 31 characters or fewer.
+    limit is 64. Keep every MCP tool name at 31 characters or fewer (today
+    the longest is `atagent_login_wait`, 18).
   - Info lines: `mcp_config.json` is used while the `enable-agent-plugins-spec`
     flag is off, `mcp.json` while it is on; no logo.
 - `agy plugin install <clean clone>`: 8 skills, 1 MCP server, installed to
   `~/.gemini/config/plugins/atproto-agent-skills`. `agy plugin list`:
   enabled, 0.2.0. The installed copy's bundle runs.
 
-Not verified: install from git; the flag-on path; the MCP server running.
+Not verified: install from git; the flag-on path; the MCP server running
+inside Antigravity (`agy mcp list` shows only servers configured outside
+plugins).
 
 ## VS Code with GitHub Copilot (1.143 installed; not checked)
 
