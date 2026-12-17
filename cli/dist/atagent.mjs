@@ -42142,6 +42142,8 @@ async function openMemory({ dir, fts = true }) {
   let full = false;
   if (fts) {
     try {
+      const made = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'memory_fts'").get();
+      if (made && !made.sql.includes(TOKENIZER)) db.exec("DROP TABLE memory_fts");
       db.exec(FTS);
       full = true;
     } catch {
@@ -42354,7 +42356,7 @@ async function readImport(path) {
   if (items.length > MAX_IMPORT) throw new AtagentError("ImportTooLarge", `The file has ${items.length} items; one import takes up to ${MAX_IMPORT}.`, "Split the file, or keep fewer items.");
   return items;
 }
-var KINDS2, MAX_TEXT, MAX_TOPIC, MAX_TAGS, MAX_TAG, DEFAULT_LIMIT, MAX_LIMIT, MAX_IMPORT, ID, memoryPath, STOP_VALUES, TOKEN_PATTERNS, KEY_WORDS, APP_PASSWORD, PASSWORD_WORDS, RECOVERY_WORDS, CODE_WORDS, SSN, ID_WORDS, CARD_RUN, IBAN_RUN, plainWord, digits, SCHEMA2, FTS, fromRow2, wordsOf, USAGE5, HELP7, isTime, command7;
+var KINDS2, MAX_TEXT, MAX_TOPIC, MAX_TAGS, MAX_TAG, DEFAULT_LIMIT, MAX_LIMIT, MAX_IMPORT, ID, memoryPath, STOP_VALUES, TOKEN_PATTERNS, KEY_WORDS, APP_PASSWORD, PASSWORD_WORDS, RECOVERY_WORDS, CODE_WORDS, SSN, ID_WORDS, CARD_RUN, IBAN_RUN, plainWord, digits, SCHEMA2, TOKENIZER, FTS, fromRow2, wordsOf, USAGE5, HELP7, isTime, command7;
 var init_memory = __esm({
   "src/commands/memory.mjs"() {
     init_store();
@@ -42414,7 +42416,8 @@ var init_memory = __esm({
   CREATE INDEX IF NOT EXISTS memory_by_about ON memory (about COLLATE NOCASE);
   CREATE INDEX IF NOT EXISTS memory_by_updated ON memory (updated_at);
 `;
-    FTS = "CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(text, about, tags, tokenize = 'unicode61 remove_diacritics 2')";
+    TOKENIZER = "porter unicode61 remove_diacritics 2";
+    FTS = `CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(text, about, tags, tokenize = '${TOKENIZER}')`;
     fromRow2 = (row) => ({
       id: row.id,
       kind: row.kind,
@@ -42473,7 +42476,8 @@ Text is at most ${MAX_TEXT} characters, given as one quoted argument.
 
 Search matches any of the words, in the text, the topic or the tags, and
 puts the best match first. A word also matches longer words it starts
-("favour" finds "favourite"); case and accents do not matter. list shows
+("favour" finds "favourite") and other forms of itself ("reply" finds
+"replies"); case and accents do not matter. list shows
 the newest first, ${DEFAULT_LIMIT} at a time unless --limit; "more" says
 there are others.
 

@@ -172,6 +172,35 @@ test('memory search matches the start of a word, ignores accents and case, and f
   assert.equal((await atagent(['memory', 'search', 'weekend'], { dir })).json.items.length, 1)
 })
 
+test('memory search finds other forms of a word: reply finds replies, meeting finds meetings', async () => {
+  const dir = await home()
+  await atagent(['memory', 'add', 'Prefers short replies'], { dir })
+  await atagent(['memory', 'add', 'Weekly meetings are on Tuesday'], { dir })
+  await atagent(['memory', 'add', 'Goes running before work'], { dir })
+  const texts = async (q) => (await atagent(['memory', 'search', q], { dir })).json.items.map((i) => i.text)
+  assert.deepEqual(await texts('reply'), ['Prefers short replies'])
+  assert.deepEqual(await texts('meeting'), ['Weekly meetings are on Tuesday'])
+  assert.deepEqual(await texts('runs'), ['Goes running before work'])
+})
+
+test('a search index made before word forms were matched is made again when the store opens', async () => {
+  const dir = await home()
+  const first = await openMemory({ dir })
+  first.add({ text: 'Prefers short replies', kind: 'preference', about: null, tags: [], for: null, source: 'memory add' }, new Date())
+  first.close()
+  const db = new DatabaseSync(join(dir, 'memory.db'))
+  db.exec('DROP TABLE memory_fts')
+  db.exec("CREATE VIRTUAL TABLE memory_fts USING fts5(text, about, tags, tokenize = 'unicode61 remove_diacritics 2')")
+  db.exec("INSERT INTO memory_fts (rowid, text, about, tags) SELECT seq, text, '', '' FROM memory")
+  db.close()
+  const again = await openMemory({ dir })
+  try {
+    assert.deepEqual(again.search({ words: 'reply' }).map((i) => i.text), ['Prefers short replies'])
+  } finally {
+    again.close()
+  }
+})
+
 test('memory search needs a word, and quotes or operators in it are only words', async () => {
   const dir = await home()
   await atagent(['memory', 'add', 'Likes jazz'], { dir })

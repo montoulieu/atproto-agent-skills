@@ -1666,7 +1666,8 @@ Text is at most 2000 characters, given as one quoted argument.
 
 Search matches any of the words, in the text, the topic or the tags, and
 puts the best match first. A word also matches longer words it starts
-("favour" finds "favourite"); case and accents do not matter. list shows
+("favour" finds "favourite") and other forms of itself ("reply" finds
+"replies"); case and accents do not matter. list shows
 the newest first, 50 at a time unless --limit; "more" says
 there are others.
 

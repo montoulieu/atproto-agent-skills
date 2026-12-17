@@ -156,7 +156,10 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS memory_by_about ON memory (about COLLATE NOCASE);
   CREATE INDEX IF NOT EXISTS memory_by_updated ON memory (updated_at);
 `
-const FTS = "CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(text, about, tags, tokenize = 'unicode61 remove_diacritics 2')"
+// porter matches the forms of a word ("reply" finds "replies"); unicode61
+// under it folds case and accents.
+const TOKENIZER = 'porter unicode61 remove_diacritics 2'
+const FTS = `CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(text, about, tags, tokenize = '${TOKENIZER}')`
 
 const fromRow = (row) => ({
   id: row.id,
@@ -200,6 +203,10 @@ export async function openMemory({ dir, fts = true }) {
   let full = false
   if (fts) {
     try {
+      // An index made with another tokenizer is made again; the items are
+      // indexed below, as for a store kept while search was off.
+      const made = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'memory_fts'").get()
+      if (made && !made.sql.includes(TOKENIZER)) db.exec('DROP TABLE memory_fts')
       db.exec(FTS)
       full = true
     } catch {
@@ -382,7 +389,8 @@ Text is at most ${MAX_TEXT} characters, given as one quoted argument.
 
 Search matches any of the words, in the text, the topic or the tags, and
 puts the best match first. A word also matches longer words it starts
-("favour" finds "favourite"); case and accents do not matter. list shows
+("favour" finds "favourite") and other forms of itself ("reply" finds
+"replies"); case and accents do not matter. list shows
 the newest first, ${DEFAULT_LIMIT} at a time unless --limit; "more" says
 there are others.
 
