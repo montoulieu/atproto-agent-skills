@@ -8,3 +8,7 @@ checks/*.log
 
 # Agent worktrees made while working on this repo
 .claude/worktrees/
+
+# Zed dev extension builds
+/zed/target/
+/zed/extension.wasm

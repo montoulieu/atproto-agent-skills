@@ -43,6 +43,22 @@ the code:
 Every fix is written test-first: a failing test before the code. See
 [Contributing](contributing.md).
 
+## Zed extension
+
+Run from the checkout with Rust installed via rustup and Node 24 or newer.
+
+```bash
+cd zed
+rustup target add wasm32-wasip2
+cargo test --locked
+cargo build --locked --release --target wasm32-wasip2
+```
+
+The native test starts the embedded bundle in a temporary directory,
+checks the MCP tour and tool list, and exercises replacement of stale
+files. CI also builds the WebAssembly module. For an editor check, use
+the [Zed installation steps](../install.md#zed) in a trusted project.
+
 ## The local test network
 
 The unit tests cannot cover a real sign-in, real writes, the agent-to-owner

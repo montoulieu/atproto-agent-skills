@@ -74,6 +74,52 @@ codex mcp list
 Check that the server points to the installed bundle. A cached install can
 differ from your working tree. Verify the installed version after updating.
 
+## Zed
+
+Use a checkout of [main](https://github.com/montoulieu/atproto-agent-skills/tree/main)
+for the [Zed extension](../zed/extension.toml). It was added after the
+v0.2.1 tag. Choose one server setup below. Both require Node 24 or newer
+on Zed’s PATH and use the same local account state as the CLI.
+
+**Install the dev extension**
+
+1. Install [Rust via rustup](https://rustup.rs/) for the extension build.
+2. In Zed’s Extensions view, click **Install Dev Extension** and select the
+   checkout’s `zed/` directory. Keep it next to `cli/` when building.
+3. Check that `atagent` is enabled in your Agent Panel’s MCP settings.
+   Ask “What can I do with atproto?” for the optional tour or try
+   “Use atagent_whois to look up atproto.com.”
+
+Zed compiles the bundled CLI into the extension. It copies the server
+into Zed’s extension work directory and starts it with Node. Rebuild the
+extension after updating the checkout. See [Zed’s dev extension guide](https://zed.dev/docs/extensions/developing-extensions).
+
+**Direct MCP setup**
+
+[Zed plans to deprecate MCP extensions](https://zed.dev/docs/extensions/mcp-extensions).
+You can also use [Zed’s local MCP configuration](https://zed.dev/docs/ai/mcp)
+without Rust. This works with the pinned checkout above. Merge the following
+into your user settings, replacing the path and preserving existing servers.
+
+```json
+{
+  "context_servers": {
+    "atagent": {
+      "command": "node",
+      "args": ["/absolute/path/to/atproto-agent-skills/cli/dist/atagent.mjs", "mcp"]
+    }
+  }
+}
+```
+
+**Optional skills**
+
+For all 22 [Zed Agent skills](https://zed.dev/docs/ai/skills), run the
+[skills install command](#skills-only) below. Use `~/.agents/skills`
+for all projects or a project’s `.agents/skills` directory for just that
+project. The extension leaves these directories alone. The MCP server
+includes brief tour instructions even without the skill files.
+
 ## Other hosts
 
 | Host | From a clean local checkout |

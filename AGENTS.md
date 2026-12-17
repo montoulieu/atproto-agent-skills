@@ -106,6 +106,7 @@ commands; [docs/safety.md](docs/safety.md) says what the tool enforces.
 | `checks/` | a local test network for trying sign-in and writes by hand |
 | `docs/` | the wiki; home is [docs/README.md](docs/README.md) |
 | `opencode.json`, `opencode.mjs`, `package.json` | OpenCode project, plugin and package entry points |
+| `zed/` | Zed dev extension that embeds the bundled MCP server |
 | `bin/atagent`, `.claude-plugin/` | the Claude Code plugin wrapper and manifest |
 
 ### Commands

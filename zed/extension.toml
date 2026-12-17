@@ -1,0 +1,9 @@
+id = "atproto-agent-skills"
+name = "AT Protocol Agent Skills"
+version = "0.2.1"
+schema_version = 1
+authors = ["montoulieu"]
+description = "Use atagent for Bluesky and other AT Protocol apps in the Zed Agent Panel. Requires Node 24 or newer."
+repository = "https://github.com/montoulieu/atproto-agent-skills"
+
+[context_servers.atagent]

@@ -23,6 +23,7 @@ Already know what you want? Give your agent the task directly.
 
 **OpenCode 2** loads the plugin when you open a trusted checkout. For use
 in other projects, [install the plugin from GitHub](docs/install.md#opencode).
+**Zed** supports a [dev extension or direct MCP setup](docs/install.md#zed).
 Agents need local execution or a connected MCP server to perform actions.
 
 ## Quick start for people

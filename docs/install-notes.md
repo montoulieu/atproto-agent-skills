@@ -2,6 +2,15 @@
 
 # Host checks
 
+## Zed on main
+
+Zed 1.33.0 loaded the compiled extension in an isolated macOS profile.
+The server file in its work directory matched the committed bundle byte
+for byte. A separate native test launched that command, performed MCP
+initialization and listed tools. A live prompt and tool call from the
+Agent Panel remain unverified. The [dev extension](install.md#zed)
+is available from source and has not been submitted to the marketplace.
+
 ## Version 0.2.1 and optional onboarding
 
 In a clean checkout, OpenCode registered all 22 skills and returned the

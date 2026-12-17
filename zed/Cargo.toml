@@ -1,0 +1,12 @@
+[package]
+name = "atproto_agent_skills"
+version = "0.2.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zed_extension_api = "0.7"
