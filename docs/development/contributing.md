@@ -14,14 +14,14 @@ docs page.
 | `cli/src/` | the tool's code, one module per area (records, Spaces, sign-in, help, …) |
 | `cli/src/commands/` | commands kept in files of their own: one `.mjs` file per command, loaded when the tool starts |
 | `cli/test/` | the unit tests (`node --test`), no network |
-| `cli/scripts/` | the script behind `npm run docs`, which regenerates the reference pages from the help |
+| `cli/scripts/` | generators for plugin manifests, the onboarding skill and the reference pages |
 | `bin/atagent` | wrapper for the committed bundle |
 | `cli/dist/atagent.mjs` | generated with `npm run build` in `cli/` |
 | `opencode.mjs`, `opencode.json`, `package.json` | OpenCode plugin, project configuration and Git package |
 | `skills/` | the skills, one folder each with a `SKILL.md` |
 | `checks/` | the local test network and its walkthrough ([checks/README.md](../../checks/README.md)) |
 | `docs/` | this wiki. `docs/reference/commands.md`, `errors.md` and `limits.md` are generated |
-| `.claude-plugin/` | the Claude Code plugin and marketplace manifests (`plugin.json`, `marketplace.json`) |
+| `plugin.json`, `mcp.json` | shared plugin metadata and MCP launch settings |
 
 ## Test first
 
@@ -34,6 +34,20 @@ cd cli && npm ci --ignore-scripts && npm run docs && npm run build && npm test
 
 How the tests are set up, and what else is checked by hand, is in
 [Testing](testing.md).
+
+## Plugin manifests
+
+Edit `plugin.json` for shared plugin metadata and `mcp.json` for the
+server command. Run `npm run manifests` in `cli/` and commit the results.
+The generator writes the Codex catalog in `.agents/plugins/`, the Claude
+and Cursor files in `.claude-plugin/` and `.cursor-plugin/`, the Gemini
+extension manifest and Antigravity’s `mcp_config.json`. The tests check
+for drift. Hosts can install directly without a generation step.
+
+Keep host-specific variables in `cli/scripts/manifests.mjs`. OpenCode and
+Zed have their own executable entry points. The relative link at
+`.agents/skills` always points to `skills/` and needs no regeneration
+when you add a skill.
 
 ## Adding a command
 

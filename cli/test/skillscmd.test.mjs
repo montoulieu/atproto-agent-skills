@@ -175,3 +175,27 @@ test('without a skills folder next to the tool, skills says it cannot find one',
   assert.equal(failure.code, 1)
   assert.equal(JSON.parse(failure.stderr).error, 'SkillsNotFound')
 })
+
+test('a checkout exposes the shared skills through a relative .agents link', async () => {
+  const alias = join(repo, '.agents', 'skills')
+  if ((await lstat(alias)).isFile()) {
+    // Git represents the link as text on systems with core.symlinks=false.
+    assert.equal(await readFile(alias, 'utf8'), '../skills')
+    return
+  }
+  assert.equal(await readlink(alias), '../skills')
+  assert.equal(await realpath(alias), await realpath(SKILLS))
+})
+
+test('installing through a link to the entire skills directory is a no-op', async (t) => {
+  const { symlink } = await import('node:fs/promises')
+  const to = join(await tempDir(t), 'skills')
+  await symlink(SKILLS, to, 'junction')
+  const result = await atagent(['skills', 'install', '--to', to])
+  assert.equal(result.code, 0, result.stderr)
+  assert.deepEqual(result.json.linked, [])
+  assert.deepEqual(result.json.alreadyLinked, await bundledSkills())
+  const copy = await atagent(['skills', 'install', '--to', to, '--copy'])
+  assert.equal(copy.code, 1)
+  assert.equal(JSON.parse(copy.stderr).error, 'SkillExists')
+})

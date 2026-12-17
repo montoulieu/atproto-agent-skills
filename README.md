@@ -21,6 +21,11 @@ Already know what you want? Give your agent the task directly.
 > and follow atproto-start. Use the bundled CLI or the installed MCP tools.
 > Look up atproto.com and tell me which server hosts it.
 
+In a trusted checkout of `main`, agents that follow `.agents/skills` can
+read the same 22 skills directly. No install is needed for that checkout.
+For use in other projects, [install for your host](docs/install.md).
+[Codex can install directly from GitHub](docs/install.md#codex).
+
 **OpenCode 2** loads the plugin when you open a trusted checkout. For use
 in other projects, [install the plugin from GitHub](docs/install.md#opencode).
 **Zed** supports a [dev extension or direct MCP setup](docs/install.md#zed).

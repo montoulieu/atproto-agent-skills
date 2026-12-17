@@ -79,7 +79,8 @@ async function install(flags, ctx) {
     const at = join(to, skill.folder)
     const there = await lstat(at).catch((err) => (err.code === 'ENOENT' ? null : Promise.reject(err)))
     if (!there) continue
-    const same = !flags.copy && there.isSymbolicLink() && (await realpath(at).catch(() => null)) === (await realpath(skill.path))
+    // The whole destination can be a link, as in this repo's .agents/skills.
+    const same = !flags.copy && (await realpath(at).catch(() => null)) === (await realpath(skill.path))
     ;(same ? alreadyLinked : taken).push(skill.folder)
   }
   if (taken.length) {

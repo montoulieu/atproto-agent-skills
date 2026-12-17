@@ -102,7 +102,8 @@ commands; [docs/safety.md](docs/safety.md) says what the tool enforces.
 | `cli/src/commands/` | commands kept in their own files, one `.mjs` each |
 | `cli/test/` | unit tests (`node:test`), no network |
 | `cli/scripts/docs.mjs` | writes `docs/reference/` from the help |
-| `skills/` | one folder per skill, each with a `SKILL.md` |
+| `skills/` | one folder per skill, also visible through the `.agents/skills` link |
+| `plugin.json`, `mcp.json` | portable metadata and MCP launch settings for the host manifests |
 | `checks/` | a local test network for trying sign-in and writes by hand |
 | `docs/` | the wiki; home is [docs/README.md](docs/README.md) |
 | `opencode.json`, `opencode.mjs`, `package.json` | OpenCode project, plugin and package entry points |
@@ -122,6 +123,10 @@ cd cli && npm test
 ```bash
 cd cli && npm run docs
 ```
+
+After changing `plugin.json` or `mcp.json`, run `npm run manifests` in
+`cli/`. Edit host differences in `cli/scripts/manifests.mjs` and commit
+the generated files. See [Contributing](docs/development/contributing.md#plugin-manifests).
 
 After changing CLI source, run `npm run build` from `cli/` to refresh the committed bundle.
 

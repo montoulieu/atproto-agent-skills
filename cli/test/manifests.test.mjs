@@ -110,3 +110,17 @@ test('the tool says the same version as the plugin, and so do its package and lo
   assert.equal(lock.version, version, 'cli/package-lock.json')
   assert.equal(lock.packages[''].version, version, 'cli/package-lock.json, its root package')
 })
+
+test('all host manifests are reproducible from the portable plugin and MCP files', async () => {
+  const { hostManifests } = await import('../scripts/manifests.mjs')
+  const outputs = hostManifests(await json('plugin.json'), await json('mcp.json'))
+  const paths = [
+    '.agents/plugins/marketplace.json', '.claude-plugin/marketplace.json',
+    '.cursor-plugin/marketplace.json', '.claude-plugin/plugin.json',
+    '.cursor-plugin/plugin.json', 'gemini-extension.json', 'mcp_config.json',
+  ]
+  assert.deepEqual(Object.keys(outputs).sort(), paths.sort())
+  for (const path of paths) {
+    assert.deepEqual(await json(path), outputs[path], path + ' is stale. Run npm run manifests in cli/')
+  }
+})

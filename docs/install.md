@@ -9,17 +9,32 @@ Choose one installation method to avoid duplicate tools.
 The [optional tour](../ONBOARDING.md) works in chat from the guide alone.
 Once installed, ask “What can I do with atproto?” to try it in your host.
 
+## Choose a setup
+
+- **Give an agent a link.** Share the [repo prompt](../README.md#point-an-agent-here).
+- **Work inside this checkout.** Open a trusted clone of `main`. Codex,
+  Gemini CLI and OpenCode can follow `.agents/skills` to the shared
+  `skills/` directory. Use the bundled CLI for actions. The link alone
+  does not register an MCP server.
+- **Use the tools across projects.** Install your host’s plugin below.
+  Skip a second skills install. Inside the source checkout, Codex may
+  list both the installed and project skills.
+- **Use a host without plugins.** Choose [skills only](#skills-only)
+  or [direct MCP](mcp.md).
+
 ## Get a clean copy
 
 ```bash
-git clone --branch v0.2.1 https://github.com/montoulieu/atproto-agent-skills.git
+git clone https://github.com/montoulieu/atproto-agent-skills.git
 cd atproto-agent-skills
 node cli/dist/atagent.mjs --version
 node cli/dist/atagent.mjs skills list
 ```
 
-Expect `0.2.1` and 22 skills for this release. Leave out development dependencies
-and local test state when copying a checkout into a plugin cache.
+Expect `0.2.1` and 22 skills. Use Git with symlinks enabled for checkout
+discovery. ZIP downloads and some Windows checkouts store the link as
+text. The plugin and CLI still use `skills/` directly. Leave out local
+test state and development dependencies when copying into a plugin cache.
 
 ## OpenCode
 
@@ -65,14 +80,18 @@ claude plugin list
 
 ## Codex
 
+Run from any project. Codex fetches a clean copy from GitHub.
+
 ```bash
-codex plugin marketplace add "$PWD"
+codex plugin marketplace add https://github.com/montoulieu/atproto-agent-skills.git --ref main
 codex plugin add atproto-agent-skills@atproto-agent-skills
 codex mcp list
 ```
 
-Check that the server points to the installed bundle. A cached install can
-differ from your working tree. Verify the installed version after updating.
+Start a new chat and ask “What can I do with atproto?” For a local
+development install, use `codex plugin marketplace add "$PWD"` from a
+clean checkout as the first command. Check that `atagent` points to the
+installed bundle. Cached installs can differ from your working tree.
 
 ## Zed
 
@@ -98,7 +117,7 @@ extension after updating the checkout. See [Zed’s dev extension guide](https:/
 
 [Zed plans to deprecate MCP extensions](https://zed.dev/docs/extensions/mcp-extensions).
 You can also use [Zed’s local MCP configuration](https://zed.dev/docs/ai/mcp)
-without Rust. This works with the pinned checkout above. Merge the following
+without Rust. This also works with v0.2.1. Merge the following
 into your user settings, replacing the path and preserving existing servers.
 
 ```json
@@ -116,8 +135,8 @@ into your user settings, replacing the path and preserving existing servers.
 
 For all 22 [Zed Agent skills](https://zed.dev/docs/ai/skills), run the
 [skills install command](#skills-only) below. Use `~/.agents/skills`
-for all projects or a project’s `.agents/skills` directory for just that
-project. The extension leaves these directories alone. The MCP server
+for all projects or another project’s `.agents/skills` directory for
+just that project. The extension leaves these directories alone. The MCP server
 includes brief tour instructions even without the skill files.
 
 ## Other hosts
@@ -144,7 +163,10 @@ uses `~/.agents/skills`.
 node cli/dist/atagent.mjs skills install --to "$HOME/.agents/skills"
 ```
 
-This links the skills by default and refuses conflicting names. Preserve any
+This checkout’s own `.agents/skills` is a link to the shipped directory.
+Put unrelated skills in your user directory or another project.
+
+The command links the skills by default and refuses conflicting names. Preserve any
 existing skills. Keep the checkout and add its `bin` directory to PATH so
 the links and commands keep working. Use `--copy` for independent copies
 of the skill documents. The CLI still needs to be available separately.

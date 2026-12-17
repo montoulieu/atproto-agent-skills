@@ -2,6 +2,15 @@
 
 # Host checks
 
+## Shared setup on main
+
+Codex CLI and Gemini CLI discovered all 22 skills through the checkout’s
+`.agents/skills` link. OpenCode listed 22 distinct skills and connected
+to MCP. In isolated profiles, the Codex and Claude Code marketplace
+installs resolved the bundled server. Gemini and Antigravity passed
+validation. Cursor and portable plugin coverage is limited to schema
+and configuration checks. The host manifests still have the same contents.
+
 ## Zed on main
 
 Zed 1.33.0 loaded the compiled extension in an isolated macOS profile.

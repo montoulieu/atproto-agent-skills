@@ -18,6 +18,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "manifests": "node scripts/manifests.mjs",
     "check:manifests": "node check-manifests.mjs",
     "docs": "node scripts/docs.mjs",
     "test": "node --test \"test/*.test.mjs\""

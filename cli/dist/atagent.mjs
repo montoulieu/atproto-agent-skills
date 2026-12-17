@@ -44129,7 +44129,7 @@ async function install(flags, ctx) {
     const at = join5(to, skill.folder);
     const there = await lstat(at).catch((err) => err.code === "ENOENT" ? null : Promise.reject(err));
     if (!there) continue;
-    const same2 = !flags.copy && there.isSymbolicLink() && await realpath(at).catch(() => null) === await realpath(skill.path);
+    const same2 = !flags.copy && await realpath(at).catch(() => null) === await realpath(skill.path);
     (same2 ? alreadyLinked : taken).push(skill.folder);
   }
   if (taken.length) {
