@@ -329,7 +329,7 @@ async function watchSpace(address, flags, ctx) {
   const session = await ctx.spaceSession(where.space)
   const nowMs = () => ctx.now().getTime()
   const sleep = ctx.io?.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
-  let reader = await openSpace({ space: where.space, session, net: ctx.net })
+  let reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
   let openedAt = nowMs()
   const heads = new Map(Object.entries(saved?.position.writers ?? {}))
   let count = 0
@@ -339,7 +339,7 @@ async function watchSpace(address, flags, ctx) {
   // where everyone is (the first look of a fresh watch).
   const look = async (quiet) => {
     if (nowMs() - openedAt > CREDENTIAL_REFRESH_MS) {
-      reader = await openSpace({ space: where.space, session, net: ctx.net })
+      reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
       openedAt = nowMs()
     }
     let states

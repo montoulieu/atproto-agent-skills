@@ -52,6 +52,22 @@ test('openSpace leaves out a writer the Space has removed', async () => {
   assert.deepEqual(await reader.writers(), [ALICE])
 })
 
+test('openSpace mentions --mine only for a caller that has it', async () => {
+  const w = await world()
+  const session = w.session(BOB, { scope: readOwn, handle: 'bob.test' })
+  await assert.rejects(openSpace({ space: SPACE, session, net: w.net, suggestMine: false }), (err) => {
+    assert.equal(err.code, 'ScopeMissing')
+    assert.doesNotMatch(err.hint, /--mine/)
+    assert.ok(err.hint.includes('action=read"'), err.hint)
+    return true
+  })
+  await assert.rejects(getSpaceRecord({ uri: `${SPACE}/${ALICE}/${ITEM}/3kaaa`, session, net: w.net }), (err) => {
+    assert.equal(err.code, 'ScopeMissing')
+    assert.doesNotMatch(err.hint, /--mine/, 'get has no --mine')
+    return true
+  })
+})
+
 test('openSpace refuses before any network call when the sign-in cannot read the whole Space', async () => {
   const w = await world()
   const session = w.session(BOB, { scope: readOwn, handle: 'bob.test' })

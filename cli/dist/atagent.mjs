@@ -38786,10 +38786,10 @@ function spaceOf(space2) {
   const parsed = parseSpaceUri(space2);
   return { space: parsed.space, authority: parsed.authority, type: parsed.type, skey: parsed.skey };
 }
-function requireRead(session, where, action) {
+function requireRead(session, where, action, { suggestMine = false } = {}) {
   if (spaceScopeAllows(session.scope, session.did, { ...where, action })) return;
   if (action === "read") {
-    throw scopeMissing(session, `reading everyone's records in ${where.space}`, spaceScopes({ ...where, read: "all" }), "For this account's own records only, add --mine.");
+    throw scopeMissing(session, `reading everyone's records in ${where.space}`, spaceScopes({ ...where, read: "all" }), suggestMine ? "For this account's own records only, add --mine." : void 0);
   }
   throw scopeMissing(session, `reading ${where.space}`, spaceScopes({ ...where, read: "own" }));
 }
@@ -38852,9 +38852,9 @@ function splitPath(path) {
 function toRecord(where, author, { collection, rkey, cid: cid3, value }) {
   return { uri: formatSpaceUri({ ...where, author, collection, rkey }), author, collection, rkey, cid: String(cid3), value };
 }
-async function openSpace({ space: space2, session, net }) {
+async function openSpace({ space: space2, session, net, suggestMine = true }) {
   const where = spaceOf(space2);
-  requireRead(session, where, "read");
+  requireRead(session, where, "read", { suggestMine });
   const refused3 = (err) => {
     if (isXrpc(err, "SpaceDeleted")) return new AtagentError("SpaceDeleted", `${where.space} has been deleted by its owner.`);
     if (isXrpc(err, "SpaceNotFound") || ["AccountNotAuthorized", "AppNotAuthorized", "NotAuthorized"].some((name2) => isXrpc(err, name2))) {
@@ -39128,7 +39128,7 @@ async function getSpaceRecord({ uri: uri2, session, net }) {
   if (!parsed.author) throw new AtagentError("InvalidUri", `Not a record address: ${uri2}`, "A record in a Space is at:space/<owner>/<type>/<key>/<author>/<collection>/<record key>. To list a Space: atagent ls <space>.");
   const where = spaceOf(uri2);
   if (parsed.author !== session.did) {
-    const reader = await openSpace({ space: where.space, session, net });
+    const reader = await openSpace({ space: where.space, session, net, suggestMine: false });
     return reader.record(parsed.author, parsed.collection, parsed.rkey);
   }
   requireRead(session, where, "read_self");
@@ -39642,7 +39642,7 @@ async function exportSpace(address, dir, ctx) {
   const where = parseSpaceUri(address);
   if (where.author) throw new ctx.UsageError(`Give the Space, not a record in it: atagent export ${where.space} --out <dir>`);
   const session = await ctx.spaceSession(where.space);
-  const reader = await openSpace({ space: where.space, session, net: ctx.net });
+  const reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false });
   const writers = [...await reader.writers()].sort((a, b) => (b === where.authority) - (a === where.authority) || (a < b ? -1 : 1));
   await prepare(dir, { resume: false }, ctx);
   await mkdir2(join2(dir, "members"), { recursive: true, mode: 448 });
@@ -44976,7 +44976,7 @@ ${USAGE8}`);
   const session = await ctx.spaceSession(where.space);
   const nowMs = () => ctx.now().getTime();
   const sleep2 = ctx.io?.sleep ?? ((ms) => new Promise((resolve2) => setTimeout(resolve2, ms)));
-  let reader = await openSpace({ space: where.space, session, net: ctx.net });
+  let reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false });
   let openedAt = nowMs();
   const heads = new Map(Object.entries(saved?.position.writers ?? {}));
   let count = 0;
@@ -44984,7 +44984,7 @@ ${USAGE8}`);
 `);
   const look = async (quiet) => {
     if (nowMs() - openedAt > CREDENTIAL_REFRESH_MS) {
-      reader = await openSpace({ space: where.space, session, net: ctx.net });
+      reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false });
       openedAt = nowMs();
     }
     let states;

@@ -291,7 +291,7 @@ async function exportSpace(address, dir, ctx) {
   const where = parseSpaceUri(address)
   if (where.author) throw new ctx.UsageError(`Give the Space, not a record in it: atagent export ${where.space} --out <dir>`)
   const session = await ctx.spaceSession(where.space)
-  const reader = await openSpace({ space: where.space, session, net: ctx.net })
+  const reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
   const writers = [...(await reader.writers())].sort((a, b) => (b === where.authority) - (a === where.authority) || (a < b ? -1 : 1))
   await prepare(dir, { resume: false }, ctx)
   await mkdir(join(dir, 'members'), { recursive: true, mode: 0o700 })
