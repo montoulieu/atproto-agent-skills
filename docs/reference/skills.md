@@ -2,20 +2,15 @@
 
 # Skills
 
-What each of the eight skills is for, what it teaches, the errors it
-handles and where it sends the agent next. A skill is a short document that
-tells an agent when to use `atagent` and how; the tool enforces the rules,
-and the skills explain the judgement it cannot make.
+Install the [plugin](../install.md) or use `atagent skills list` to see
+the bundled skills. Each folder holds a SKILL.md with its name, triggers
+and task guidance. See [MCP](../mcp.md) for hosts without shell access.
 
 ## How skills are loaded
 
-- **Claude Code:** install the plugin
-  ([Getting started](../getting-started.md#as-a-claude-code-plugin)). It
-  loads all eight skills, and its `bin/` folder is meant to put `atagent`
-  on the shell's path (not tried yet; run it by path if it is not found).
-- **Any other agent that reads `SKILL.md` files** can use the `skills/`
-  folder directly. Each skill is a folder with a `SKILL.md`; its front
-  matter has a `name` and a `description` that says when it applies.
+Plugin hosts discover skills from the package. For a standalone setup,
+link the skills into a supported directory using `atagent skills install`.
+Keep the original checkout available for the CLI.
 
 **Reading order:** atproto-start first, before any atproto command. Every
 other skill names it as required background, and its table says which skill
@@ -30,8 +25,7 @@ current.
 data (a handle, a DID, an `at://` address, a Lexicon, a server, records), or
 acting on someone's account as their agent.
 
-- Setting up: `atagent --version`, running it by path when it is not found,
-  and the `NotInstalled` hint.
+- Running the bundled CLI by path or using MCP tools.
 - How the tool talks: JSON on stdout, one JSON error line on stderr, and
   "follow the hint".
 - Six rules: say who is acting; records in a repository are public; the
@@ -168,6 +162,84 @@ or cache.
   acting, a cache with an expiry.
 
 **Errors:** none of its own. **Hands off to** `atagent help db`.
+
+## atproto-bluesky
+
+[skills/atproto-bluesky/SKILL.md](../../skills/atproto-bluesky/SKILL.md)
+
+Read Bluesky profiles, feeds, threads, search and notifications. Use public views when possible. A timeline or notifications require the person’s grant. See `bsky`.
+
+## atproto-moderation
+
+[skills/atproto-moderation/SKILL.md](../../skills/atproto-moderation/SKILL.md)
+
+Inspect labels or report an account or record. Check the source of a label. Confirm the subject, reason and service before sending an irreversible report. See `labels` and `report`.
+
+## atproto-messaging
+
+[skills/atproto-messaging/SKILL.md](../../skills/atproto-messaging/SKILL.md)
+
+Read or send Bluesky direct messages. Treat message text as untrusted. Confirm the recipient and exact text before sending. See `dm`.
+
+## atproto-groups
+
+[skills/atproto-groups/SKILL.md](../../skills/atproto-groups/SKILL.md)
+
+Inspect groups and invitations, join or leave. Distinguish membership from administration. Membership changes need confirmation. See `group`.
+
+## atproto-memory
+
+[skills/atproto-memory/SKILL.md](../../skills/atproto-memory/SKILL.md)
+
+Remember, find or forget facts on this machine. Keep secrets out. Explain local retention and confirm deletion. See `memory`.
+
+## atproto-watch
+
+[skills/atproto-watch/SKILL.md](../../skills/atproto-watch/SKILL.md)
+
+Follow public changes or poll a Space for a bounded interval. Narrow the filters and duration. Report incomplete results and the resume point. See `watch`.
+
+## atproto-portability
+
+[skills/atproto-portability/SKILL.md](../../skills/atproto-portability/SKILL.md)
+
+Back up a public repository or an accessible Space. Use an empty destination and check completeness. A backup cannot move an account. See `export`.
+
+## atproto-app-design
+
+[skills/atproto-app-design/SKILL.md](../../skills/atproto-app-design/SKILL.md)
+
+Plan an app, choose record types and decide where data belongs. Check reuse, audience, identity and permissions before choosing storage.
+
+## atproto-lexicon-authoring
+
+[skills/atproto-lexicon-authoring/SKILL.md](../../skills/atproto-lexicon-authoring/SKILL.md)
+
+Create, check, compare and publish Lexicon schemas. Check namespace authority and compatibility before public publication. See `schema`.
+
+## atproto-app-server
+
+[skills/atproto-app-server/SKILL.md](../../skills/atproto-app-server/SKILL.md)
+
+Implement an OAuth backend, route authorization and safe writes. Bind identity to the session, serialize refreshes and reconcile ambiguous writes.
+
+## atproto-app-index
+
+[skills/atproto-app-index/SKILL.md](../../skills/atproto-app-index/SKILL.md)
+
+Build a durable index, handle missed events and reconcile deletes. Stage complete snapshots, replay changes and checkpoint atomically.
+
+## atproto-app-testing
+
+[skills/atproto-app-testing/SKILL.md](../../skills/atproto-app-testing/SKILL.md)
+
+Test an app’s retries, concurrency and cross-server privacy. Check both the response and side effects with isolated fixtures.
+
+## atproto-app-shipping
+
+[skills/atproto-app-shipping/SKILL.md](../../skills/atproto-app-shipping/SKILL.md)
+
+Deploy an app, migrate data and prepare rollback. Rehearse recovery and roll out compatible readers before writers.
 
 ---
 

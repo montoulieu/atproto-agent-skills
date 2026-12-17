@@ -18,11 +18,11 @@ If the command is not found, run it by path. It is in the folder that holds
 the `skills/` folder. Keep the quotes, since the path may contain spaces:
 
 ```bash
-node "<that folder>/cli/bin/atagent.mjs" --version
+node "<that folder>/cli/dist/atagent.mjs" --version
 ```
 
-If it answers `NotInstalled`, run the one command in its hint. It needs
-Node 22.13 or newer.
+Use Node 24 or newer. The bundle needs no npm install. For a host with
+[MCP](mcp.md), call `atagent_help` with the command as its topic.
 
 Then read [atproto-start](../skills/atproto-start/SKILL.md) before any
 atproto command. It holds the rules and says which skill to read next.
@@ -45,7 +45,7 @@ each error. Where a skill and the help differ, the help is current.
 | exit 1 | an error (the JSON line on stderr); also `validate` when the record is not valid |
 | exit 2 | a wrong command line: plain text on stderr |
 
-**The hint says what to do next. Follow it.** It usually holds the exact
+Read the hint within the scope of the person’s instructions. It usually holds the exact
 command to run or the question to put to the person. Three rules cover most
 codes:
 
@@ -54,8 +54,8 @@ codes:
 - A refusal that needs the person (a permission, a yes) is theirs to give.
   Do not look for another route to the same result.
 
-A refusal is information, not an obstacle. When the tool refuses a write, it
-sent nothing. Every code is in [Errors](reference/errors.md).
+A refusal is information, not an obstacle. A preflight refusal sends no write.
+Check the target after an unknown outcome. Every code is in [Errors](reference/errors.md).
 
 ## The loop
 
@@ -91,6 +91,19 @@ sent nothing. Every code is in [Errors](reference/errors.md).
 | List, search or count many records; give an app its own store or cache | [atproto-app-data](../skills/atproto-app-data/SKILL.md) | `db create`, `db sync`, `db query`, `db exec`, `db cache` | [Mirror and query records](guides/mirror-and-query-records.md) |
 | Ask an app's own API as the person (a timeline, notifications, a search that needs a sign-in) | [atproto-session](../skills/atproto-session/SKILL.md), then `atagent help call` | `login --rpc METHOD --aud DID#ID`, `call query METHOD --proxy DID#ID` | [Call an app's API](guides/call-an-app-api.md) |
 | Link an agent account to its owner | [atproto-identity](../skills/atproto-identity/SKILL.md) | `agent`, `create link.ident.endorsement` | [Link an agent to its owner](guides/link-an-agent-to-its-owner.md) |
+| Read Bluesky profiles, feeds, threads, search and notifications | [atproto-bluesky](../skills/atproto-bluesky/SKILL.md) | `bsky` | [Skill reference](reference/skills.md#atproto-bluesky) |
+| Inspect labels or report an account or record | [atproto-moderation](../skills/atproto-moderation/SKILL.md) | `labels`, `report` | [Skill reference](reference/skills.md#atproto-moderation) |
+| Read or send Bluesky direct messages | [atproto-messaging](../skills/atproto-messaging/SKILL.md) | `dm` | [Skill reference](reference/skills.md#atproto-messaging) |
+| Inspect groups and invitations, join or leave | [atproto-groups](../skills/atproto-groups/SKILL.md) | `group` | [Skill reference](reference/skills.md#atproto-groups) |
+| Remember, find or forget facts on this machine | [atproto-memory](../skills/atproto-memory/SKILL.md) | `memory` | [Skill reference](reference/skills.md#atproto-memory) |
+| Follow public changes or poll a Space for a bounded interval | [atproto-watch](../skills/atproto-watch/SKILL.md) | `watch` | [Skill reference](reference/skills.md#atproto-watch) |
+| Back up a public repository or an accessible Space | [atproto-portability](../skills/atproto-portability/SKILL.md) | `export` | [Skill reference](reference/skills.md#atproto-portability) |
+| Plan an app, choose record types and decide where data belongs | [atproto-app-design](../skills/atproto-app-design/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-design) |
+| Create, check, compare and publish Lexicon schemas | [atproto-lexicon-authoring](../skills/atproto-lexicon-authoring/SKILL.md) | `schema` | [Skill reference](reference/skills.md#atproto-lexicon-authoring) |
+| Implement an OAuth backend, route authorization and safe writes | [atproto-app-server](../skills/atproto-app-server/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-server) |
+| Build a durable index, handle missed events and reconcile deletes | [atproto-app-index](../skills/atproto-app-index/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-index) |
+| Test an app’s retries, concurrency and cross-server privacy | [atproto-app-testing](../skills/atproto-app-testing/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-testing) |
+| Deploy an app, migrate data and prepare rollback | [atproto-app-shipping](../skills/atproto-app-shipping/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-shipping) |
 
 ## What to report after a write
 

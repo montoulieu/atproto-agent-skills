@@ -2,15 +2,16 @@
 
 # Local data
 
-The files `atagent` keeps on the machine: one state database for sign-ins and the write log, and one small database per app for mirrored records. What is in each, and how to use a per-app database well.
+The files `atagent` keeps on the machine: one state database for sign-ins and the write log, a local memory store, and one small database per app for mirrored records. What is in each, and how to use a per-app database well.
 
-## Two kinds of local file
+## Local files
 
-Both are SQLite. Node ships SQLite, so this costs no dependency.
+Node includes SQLite, which stores all three kinds of data.
 
 | File | Holds | Yours to open? |
 | --- | --- | --- |
-| `<state folder>/atagent.db` | sign-in grants, the write log, locks | no |
+| `<state folder>/atagent.db` | sign-in grants, the write log, locks and watch cursors | no |
+| `<state folder>/memory.db` | local [memory](memory.md) | no |
 | `<state folder>/apps/<name>.db` | one app's mirrored records, its own tables, a cache | yes, through `atagent db` |
 
 The state folder is the first of these that is set:
@@ -90,7 +91,7 @@ atagent db exec reading "CREATE VIEW books AS SELECT did, value ->> '$.title' AS
 ## Limits
 
 - A sync re-reads the whole collection, so this suits collections in the thousands from accounts you name, not millions.
-- No live following: it reads when asked. Following many accounts live needs a streaming index, which is planned.
+- `db sync` reads on demand. [Bounded watches](watching.md) can also apply public changes with `--into`.
 - Public data only. Spaces are not mirrored.
 
 ---

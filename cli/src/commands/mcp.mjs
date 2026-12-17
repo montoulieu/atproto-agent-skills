@@ -11,13 +11,13 @@ stderr. It speaks MCP 2026-07-28, and the versions before it that begin
 with "initialize" (2025-11-25 back to 2024-11-05).
 
 Starting it. The app runs
-  node /path/to/atproto-agent-skills/cli/bin/atagent.mjs mcp
+  node /path/to/atproto-agent-skills/cli/dist/atagent.mjs mcp
 or "atagent mcp" when atagent is on the PATH. In the app's MCP settings:
   {
     "mcpServers": {
       "atagent": {
         "command": "node",
-        "args": ["/path/to/atproto-agent-skills/cli/bin/atagent.mjs", "mcp"]
+        "args": ["/path/to/atproto-agent-skills/cli/dist/atagent.mjs", "mcp"]
       }
     }
   }

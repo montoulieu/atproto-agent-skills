@@ -8,14 +8,15 @@ What `atagent` makes sure of on every run, what it refuses to do, and which deci
 
 ### Writes
 
-- Every write says where it goes: `--public` or `--space`. Nothing public is written without `--public`, and that includes a write into a Space that anyone may read.
-- A write the sign-in does not cover fails before any network call, and the error says which permission to ask the person for.
-- A record that does not fit its published schema is refused. A schema that cannot be found is a failure, not a pass, and a local schema file never overrides a published one.
+- Public repository writes require `--public`. Creating or replacing a record in a Space with open or uncertain visibility requires explicit public acknowledgement too. Never use this option to satisfy a private request.
+- Missing permissions stop the mutation. Reads may be needed to check grants or visibility.
+- By default, a write requires validation. An unpublished type can use a local schema. A failed lookup cannot substitute one. Skipping validation with `--no-validate` requires the person’s informed agreement.
 - A record key that is not valid, or not the kind its schema asks for, is refused. So is a `createdAt` more than ten minutes from the clock, unless the record is marked as an import.
 - A mention, link or tag that sits on the wrong words is refused. A schema cannot see that; the tool looks at what each range really covers.
 - A field the schema does not define is named in the result, so a misspelt field name does not pass unnoticed.
 - With several accounts signed in, nothing is done until one is named, and the refusal says that the choice is the person's.
-- Every write is logged with the previous value. `atagent undo` reverses one, and refuses if the record changed in the meantime. An attempt whose answer never came back is logged as unknown, and is never undone blind.
+- Record updates and deletes retain old values for 14 days unless forgotten sooner. A create can be undone without a previous value. A change with an unknown outcome requires reconciliation. Messages and reports cannot be undone.
+- Space values are hidden by default in `log`. Anyone with the same local user access can reveal retained values with `--values`. Use `log forget` only with approval.
 - One record a command. After 100 changes in ten minutes the tool stops until the person says to go on.
 
 More in [Public records](concepts/public-records.md).
@@ -39,7 +40,7 @@ More in [Sign-in and permissions](concepts/sign-in-and-permissions.md) and [Loca
 ### What it reads
 
 - Every record type that `atagent find` and `atagent app` print is re-read from its publisher, whose identity comes from DNS. A directory's own listings of apps are passed on as leads: self-described, not checked, and the help says so.
-- It fetches only public https addresses and never follows a redirect, so a record or a profile cannot point it at a private machine.
+- Public reads check HTTPS destinations and refuse redirects by default. File downloads permit one checked storage redirect and verify content against its CID.
 - A rate limit says how long to wait. An account that was taken down or deactivated is reported as that, and `atagent db sync` drops its mirrored records.
 
 More in [Finding apps](concepts/finding-apps.md).

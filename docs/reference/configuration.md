@@ -17,7 +17,8 @@ Everything the tool keeps is in one state folder, outside any project:
 | Path in the state folder | What it holds | Mode |
 | --- | --- | --- |
 | the folder itself | everything below | 0700 (owner only) |
-| `atagent.db` | sign-in grants, the write log, and locks | 0600 |
+| `atagent.db` | sign-in grants, the write log, watch cursors and locks | 0600 |
+| `memory.db` | local agent memory | 0600 |
 | `apps/` | the per-app databases | 0700 |
 | `apps/<name>.db` | one app's database: mirrored records, its own tables, a cache | 0600 |
 
@@ -75,12 +76,15 @@ That line never appears in ordinary use.
 
 | File | What it is |
 | --- | --- |
-| `.claude-plugin/plugin.json` | the plugin: name `atproto-agent-skills`, version 0.1.0, description, keywords |
-| `.claude-plugin/marketplace.json` | a marketplace of the same name that lists this one plugin, from this folder |
-| `bin/atagent` | a small Node script that runs `cli/bin/atagent.mjs`. Claude Code puts an enabled plugin's `bin/` on its shell's path |
+| `opencode.json`, `opencode.mjs`, `package.json` | [OpenCode 2](../install.md#opencode) project configuration and Git plugin |
+| `plugin.json`, `mcp.json` | Portable manifest and stdio command |
+| `.agents/plugins/marketplace.json` | Codex marketplace |
+| `.claude-plugin/`, `.cursor-plugin/` | Host manifests and marketplaces |
+| `gemini-extension.json`, `GEMINI.md` | Gemini extension and context |
+| `mcp_config.json` | Antigravity compatibility configuration |
+| `bin/atagent` | Wrapper for `cli/dist/atagent.mjs` with a source fallback |
 
-`cli/package.json` names the same command for `npm link` and asks for Node
-22.13 or newer.
+Use Node 24 or newer. See [Install](../install.md) for setup.
 
 ## Exit codes
 

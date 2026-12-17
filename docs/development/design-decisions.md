@@ -68,7 +68,7 @@ explain it:
 | No secret in the conversation | the calls that answer with a token are refused, as queries too |
 | A loop stops | one record a command; after 100 changes in ten minutes nothing more is sent without `--bulk` |
 | Time is read, not guessed | a `createdAt` more than ten minutes from the clock is refused, and the error prints the time to use |
-| What is fetched is public | https only, no redirects, no private or local addresses, so a record cannot aim the tool at a machine behind the firewall |
+| What is fetched is public | Public HTTPS checks with one checked storage redirect for blobs |
 | An attempt is never lost | a write whose answer did not come back is logged as unknown; `undo` will not touch it |
 | Which account acts is the person's choice | with several signed in, nothing runs without `--as`, and the refusal says to ask, not to pick |
 | A misspelt field does not pass unnoticed | fields the schema does not define are named in the result of a check or a write |
@@ -203,11 +203,8 @@ passes through the conversation.
   ([open decision 2](open-decisions.md)).
 - An app can publish permission sets (`include:<nsid>`), bundles that the
   person's server expands at sign-in. `atagent app` shows them.
-  `atagent login` does not ask for them yet, and the scope check does not
-  understand a grant made through one. A set is what the app's own client
-  wants, usually more than one job needs, and the local test network cannot
-  resolve one, so it could not be checked end to end
-  ([open decision 6](open-decisions.md)).
+  The CLI recognizes supported RPC grants from `include:` sets. Prefer
+  requesting a single method for a single job.
 - An agent that has no machine of its own (a chat agent in a browser tab)
   cannot hold a grant. It needs a tool that runs on a server, such as an
   MCP server.
@@ -261,10 +258,10 @@ What the local network showed that the documents did not spell out:
 - A sign-in that names one key can make that Space, and only that one.
 
 Built on `@atproto/space` 0.1.1, against PDS 0.7.1. A Space anyone may read
-was added after the audit: opening one, and every write into it, need
+was added after the audit: opening one and creating or replacing records in it require
 `--public`. Not built: Spaces whose members an app manages (`space show`
 reports one, `space create` does not make one), files in a Space, mirroring a
-Space with `atagent db sync`, and ATmosphere groups.
+Space with `atagent db sync`. Group membership has a [separate command](../concepts/groups.md).
 
 More: [Private data (Spaces)](../concepts/private-data.md).
 

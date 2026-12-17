@@ -1,0 +1,19 @@
+{
+  "name": "atproto-agent-skills",
+  "version": "0.2.0",
+  "private": true,
+  "description": "AT Protocol skills and the bundled atagent CLI and MCP server for OpenCode.",
+  "license": "MIT OR Apache-2.0",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node cli/dist/atagent.mjs" },
+  "exports": { ".": "./opencode.mjs" },
+  "bin": { "atagent": "cli/dist/atagent.mjs" },
+  "files": [
+    "opencode.mjs",
+    "cli/dist/atagent.mjs",
+    "cli/src/commands/skills.mjs",
+    "skills",
+    "AGENTS.md",
+    "LICENSE*.txt"
+  ]
+}

@@ -4,7 +4,7 @@
 
 How `atagent` and the skills are tested, how to run each kind of test, and
 what has and has not been run. There are four layers: unit tests, a local
-test network, read-only checks on the live network, and trials with agents.
+test network, live checks with explicit approval, and trials with agents.
 
 ## Unit tests
 
@@ -18,8 +18,8 @@ server does (`cli/test/spacehost.mjs`). Run them from the repo root:
 cd cli && npm ci --ignore-scripts && npm test
 ```
 
-They pass on Node 24 and Node 26. The tool needs Node 22.13 or newer; 22.13
-was not available to try.
+Use Node 24 or newer. CI runs on Node 24 and 26. After source changes
+run `npm run docs` and `npm run build` from `cli/` before the final test.
 
 Two groups of tests guard the help and the docs, so they cannot drift from
 the code:
@@ -126,38 +126,37 @@ what it changed in the tool and the skills, is in
 
 ## What has and has not been run
 
-Version 0.1.0, local only.
+The local network covers token refresh, files, owner endorsement and
+two-server Spaces. See [host checks](../install-notes.md) for plugin
+verification. Cross-server Spaces, managed policies, group membership
+changes, reports, direct message sends, schema publication and token
+rotation still lack production verification in this release check.
 
-- `cd cli && npm test` runs the unit tests with no network. They pass on
-  Node 24 and Node 26. Node 22 was not available to try.
-- Public reads, the per-app database and the existing-app commands (`find`,
-  `app`, `uses`) were run against the live network.
-- The rich-text check was run over 888 real public posts that have mentions,
-  links or tags. It objected to none.
-- Sign-in, writes, undo, token refresh, a file upload and download, and the
-  agent-to-owner link were run by hand against a local test server. So were
-  the Space commands, between two local servers: making and sharing a
-  Space, a member on the other server reading and writing, opening a Space
-  to anyone and closing it, removing a member, deleting.
-- The tool was reviewed by three independent readers: for scope, against
-  the protocol, and as an attacker (see [The audit](audit.md)).
-- Each skill was tried by fresh agents, without and with the skills (see
-  [How the skills were tried](trials.md)).
-- Not yet run against a production server: sign-in and writes.
-- Not run at all, only unit-tested: a signed-in call to an app's own API
-  (`--rpc`, `--proxy`). The local test network has no app server.
-- Not yet tried: the plugin installed in Claude Code, where `bin/` is meant
-  to make `atagent` a bare command.
-- Spaces are in beta on atproto (since 2026-12-01). The Space commands were
-  written against `@atproto/space` 0.1.1 and PDS 0.7.1, and have not run
-  against a production server.
-- Not tried: a Space whose members an app decides (managed).
-  `atagent space show` reports one; `atagent space create` does not make
-  one.
-- Not supported yet: ATmosphere groups, a new type of Space or record,
-  files inside a Space, mirroring a Space into a local database
-  (`atagent db sync`), and watching for changes. `atagent help limits` is
-  the list the tool itself gives an agent ([Limits](../reference/limits.md)).
+## Production check
+
+On 2026-12-17 the 0.2.0 bundle passed this manual check against a dedicated
+account on a production PDS. No credentials, timeline contents or account
+identifiers are needed in release evidence.
+
+1. Verify the chosen handle in both directions and check account activity.
+   Use an empty, private `ATAGENT_HOME` outside the repository.
+2. Get permission for one temporary public post and its deletion. Copies can
+   outlive deletion. Request only create and delete for `app.bsky.feed.post`
+   and `app.bsky.feed.getTimeline` on the Bluesky app view. The operator
+   approves browser OAuth. Check the resulting DID and grant with `status`.
+3. Fetch one item with `bsky timeline --limit 1 --as <account>`. This
+   exercised the signed-in app API through the PDS. Discard the body.
+4. Validate the agreed content and a current timestamp with `create --dry-run`.
+   Create once, require `validated` and `verified`, then compare the URI,
+   CID and value returned by an independent `get`.
+5. Undo that create using its log ID and the same account. Check the verified
+   deletion and require `RecordNotFound` from a fresh read. On an ambiguous
+   response reconcile the original URI before any further mutation.
+6. Sign out, check that revocation succeeded and verify the test state has
+   no signed-in accounts.
+
+The test used the dedicated timeline command. The raw `call query` path
+has separate unit coverage.
 
 ---
 

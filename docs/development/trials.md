@@ -168,8 +168,24 @@ Three things changed because of them:
   field name is saved, unchecked, and ignored by the app. `validate`,
   `create` and `put` now name such fields in their result.
 
-Not tried with agents: a rate limit, the stop after 100 changes, an account
-that was taken down, and any task on a production server.
+The original trials excluded rate limits, the write cap, takedowns and
+production tasks. See [production checks](testing.md#production-check).
+
+## Developer skills and setup
+
+Two fresh agents received the same five questions about a clean checkout
+and a reading app. One had no repo context. The other read only
+`atproto-start` and the four developer skills it selected.
+
+| Task | Baseline | With the skills |
+| --- | --- | --- |
+| Start on Node 22 without installed dependencies | Could not identify the entry point | Chose Node 24+, the bundle and all four relevant skills |
+| Save a rating when the browser supplies a DID and server | Derived identity from the session | Also bound retries to the same input and checked object access |
+| Restart an index after missed deletes | Buffered changes during backfill | Also retained good rows on partial pages and tracked filters with cursors |
+| Test retries, concurrency and private sharing | Covered races and revoked access | Also checked the private marker in logs and caches and asserted zero mutation requests |
+| Roll back a destructive migration | Suggested compatible readers and a verified backup | Deferred destructive drops and accounted for writes after the backup |
+
+This was a planning exercise. It did not deploy or modify a reading app.
 
 ---
 

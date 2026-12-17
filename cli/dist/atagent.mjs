@@ -42047,13 +42047,13 @@ stderr. It speaks MCP 2026-07-28, and the versions before it that begin
 with "initialize" (2025-11-25 back to 2024-11-05).
 
 Starting it. The app runs
-  node /path/to/atproto-agent-skills/cli/bin/atagent.mjs mcp
+  node /path/to/atproto-agent-skills/cli/dist/atagent.mjs mcp
 or "atagent mcp" when atagent is on the PATH. In the app's MCP settings:
   {
     "mcpServers": {
       "atagent": {
         "command": "node",
-        "args": ["/path/to/atproto-agent-skills/cli/bin/atagent.mjs", "mcp"]
+        "args": ["/path/to/atproto-agent-skills/cli/dist/atagent.mjs", "mcp"]
       }
     }
   }
@@ -44062,7 +44062,8 @@ Errors
 // src/commands/skills.mjs
 var skills_exports = {};
 __export(skills_exports, {
-  command: () => command10
+  command: () => command10,
+  frontMatter: () => frontMatter
 });
 import { readdir as readdir2, readFile as readFile4, stat as stat2, lstat, realpath, mkdir as mkdir5, symlink, cp } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";

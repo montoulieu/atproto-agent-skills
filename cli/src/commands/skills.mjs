@@ -17,7 +17,7 @@ async function isFile(path) {
 
 // The fields at the top of a SKILL.md, between its --- lines. Values are one
 // line, or a folded block (">" or "|") of the indented lines under the key.
-function frontMatter(text) {
+export function frontMatter(text) {
   const block = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
   const fields = {}
   if (!block) return fields

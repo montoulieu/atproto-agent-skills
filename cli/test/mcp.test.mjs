@@ -634,7 +634,7 @@ test('"atagent mcp" takes no words, and its help page says how a host starts it 
   assert.equal(await run(['help', 'mcp'], { stdout: (s) => out.push(s), stderr: () => {} }), 0)
   const page = out.join('')
   assert.match(page, /"mcpServers"/)
-  assert.match(page, /cli\/bin\/atagent\.mjs", "mcp"/)
+  assert.match(page, /cli\/dist\/atagent\.mjs", "mcp"/)
   assert.match(page, /atagent_login_wait/)
   assert.match(page, /atagent_<command>/)
   const errors = []

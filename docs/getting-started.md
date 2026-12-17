@@ -11,68 +11,42 @@ handles, DIDs, records, collections and Lexicons in one page.
 
 ## What you need
 
-- Node 22.13 or newer. The tool has been run on Node 24 and 26.
-- This repository. The tool has five dependencies, all `@atproto`
-  packages, and no build step.
-- For the steps from "Sign in" on: an atproto account (a Bluesky account is
-  one) and a browser where you can sign in to it.
+- Node 24 or newer and a checkout of this repository.
+- A browser and account for signed-in tasks. Public reads need neither.
 
 ## Install
 
-From the repository root:
+From the repository root, check the bundled tool. It prints `0.2.0`.
 
 ```bash
-cd cli && npm ci --ignore-scripts
+node cli/dist/atagent.mjs --version
 ```
 
-`npm install --ignore-scripts` works too. Then, from the repository root,
-run the tool by its path:
+On macOS or Linux, add the wrapper to the current shell's search path.
 
 ```bash
-node cli/bin/atagent.mjs help
+export PATH="$PWD/bin:$PATH"
+atagent help
+atagent help limits
 ```
 
-Or make `atagent` a bare command on your PATH, again from the root:
-
-```bash
-cd cli && npm link
-```
-
-The rest of this wiki writes `atagent`. If you did not link it, write
-`node cli/bin/atagent.mjs` in its place. Check that it runs:
-
-```bash
-atagent --version
-```
-
-It prints `0.1.0`.
+You can always substitute `node cli/dist/atagent.mjs` for `atagent` from
+the root. Only development and rebuilding need an npm install.
 
 ### As a Claude Code plugin
 
-Add this folder as a plugin marketplace, then install the plugin from it:
-
 ```bash
-claude plugin marketplace add /path/to/atproto-agent-skills
-```
-
-```bash
+claude plugin marketplace add "$PWD"
 claude plugin install atproto-agent-skills@atproto-agent-skills
 ```
 
-This loads the eight skills. Claude Code puts an enabled plugin's `bin/`
-folder on the path of its shell, so `atagent` should work there as a bare
-command. That has not been tried yet in an installed plugin: if `atagent` is
-not found, run it by path.
-
-A plugin install copies files and runs nothing, so the first run may answer
-with one JSON line on stderr: `"error": "NotInstalled"`, and a `hint` that
-reads `Run once: npm install --ignore-scripts --prefix "<the plugin's cli folder>"`.
-Run that one command, once.
+Run `claude plugin list` to check installation. Start a new session and
+look for the skills and the `atagent` MCP server.
 
 ### Other agent hosts
 
-See [Install](install.md), which is being written for this release. Any
-agent that reads `SKILL.md` files can use the `skills/` folder directly.
+See [Install](install.md) for host-specific steps and [MCP](mcp.md)
+for clients that start a local process.
 
 ## 1. Look something up
 

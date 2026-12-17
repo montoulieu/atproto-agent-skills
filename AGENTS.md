@@ -7,6 +7,22 @@ changing this repo.
 
 ## Part 1: using atagent for a person
 
+### Start from a repository link
+
+When asked to use this project, read [atproto-start](skills/atproto-start/SKILL.md)
+and choose the skill for the task. If the host has the MCP tools, start with
+`atagent_help` and use the registered tools. A host may prefix their names.
+
+Otherwise use a clean checkout with Node 24 or newer. From its root run
+`node cli/dist/atagent.mjs help` or `npm start`. Substitute
+`node cli/dist/atagent.mjs` for `atagent` in every example. Keep the
+checkout separate from the user's project. No global install is needed.
+
+If the request is just to get running, check the version and list the
+skills. Resolve `atproto.com` as a public connectivity check if online.
+Report the result and stop before sign-in or a write. A chat-only host
+can read guidance but needs a shell or connected MCP server to run tools.
+
 ### Set up
 
 1. Check the tool:
@@ -16,9 +32,8 @@ changing this repo.
    ```
 
    Not found? Run it by path from this repo, quoted:
-   `node "<repo>/cli/bin/atagent.mjs" --version`.
-   Answer `NotInstalled`? Run the one command in its `hint`. Needs Node 22.13
-   or newer.
+   `node "<repo>/cli/dist/atagent.mjs" --version`.
+   Use Node 24 or newer. The committed bundle includes its dependencies.
 2. Read [skills/atproto-start/SKILL.md](skills/atproto-start/SKILL.md). It
    has the rules and tells you which skill to read next.
 3. Run `atagent help` for the map, and `atagent help limits` for what the
@@ -31,7 +46,7 @@ changing this repo.
 - Results are JSON on stdout. Notices (`acting as …`, `note: …`) go to stderr.
 - An error is one JSON line on stderr: `error` (a stable code), `message`,
   `hint`. **Follow the hint.** Exit code 1; a wrong command line exits 2.
-- A refusal means nothing was sent. It is information, not an obstacle.
+- A preflight refusal sends no write. Reconcile an unknown outcome before retrying.
 - Every code is explained in `atagent help errors` and
   [docs/reference/errors.md](docs/reference/errors.md).
 
@@ -77,7 +92,8 @@ commands; [docs/safety.md](docs/safety.md) says what the tool enforces.
 
 | Path | What is there |
 | --- | --- |
-| `cli/bin/atagent.mjs` | the entry point |
+| `cli/bin/atagent.mjs` | source entry point for development |
+| `cli/dist/atagent.mjs` | bundled CLI and MCP server used by plugins |
 | `cli/src/` | the tool; `main.mjs` runs commands, `help.mjs` holds the help text |
 | `cli/src/commands/` | commands kept in their own files, one `.mjs` each |
 | `cli/test/` | unit tests (`node:test`), no network |
@@ -85,6 +101,7 @@ commands; [docs/safety.md](docs/safety.md) says what the tool enforces.
 | `skills/` | one folder per skill, each with a `SKILL.md` |
 | `checks/` | a local test network for trying sign-in and writes by hand |
 | `docs/` | the wiki; home is [docs/README.md](docs/README.md) |
+| `opencode.json`, `opencode.mjs`, `package.json` | OpenCode project, plugin and package entry points |
 | `bin/atagent`, `.claude-plugin/` | the Claude Code plugin wrapper and manifest |
 
 ### Commands
@@ -100,6 +117,8 @@ cd cli && npm test
 ```bash
 cd cli && npm run docs
 ```
+
+After changing CLI source, run `npm run build` from `cli/` to refresh the committed bundle.
 
 `npm test` runs every unit test with no network. `npm run docs` regenerates
 `docs/reference/commands.md`, `errors.md` and `limits.md`; the docs test

@@ -8,7 +8,9 @@ What happens when an agent writes, changes or deletes a public record, what the 
 
 A record in a repository can be read by anyone, with no sign-in. Other services can copy it, and those copies can outlive a delete.
 
-Every write says where it goes: `--public` or `--space`. One of them is required, never both (`PublicOrSpace`), except for a Space anyone may read.
+Use `--public` for the public repository and `--space` for a Space.
+Creating or updating a record in an open Space also needs `--public`.
+Treat unknown visibility as potentially public and check with the owner.
 
 `--public` is the agent's statement that the person knows the record is public and wants it. If they asked for exactly this write, that is their yes. Anything they did not ask for needs their yes first. Without the flag the tool sends nothing and answers `PublicNotAcknowledged`. `put`, `delete` and `undo` on a public record need it too. If the thing should be private, or seen by named people only, it belongs in a Space: [Private data (Spaces)](private-data.md).
 
@@ -43,6 +45,9 @@ The result is `{ uri, cid, as, verified, validated, logId }`. `alreadyPresent` m
 - `atagent delete <at-uri> --public` removes it. It does not recall copies others already made.
 - `atagent log --since 7d` answers "what did you write on my account?". It lists only writes made with this tool on this machine.
 - `atagent undo <logId> --public` reverses one write: a create is deleted, an update gets its old value back, a delete is re-created. It refuses if the record changed since (`ChangedSince`), so it never overwrites someone else's edit. Undoing a create needs delete permission.
+
+Updates and deletes retain the previous value for a 14-day undo window.
+`atagent log forget` can end it earlier. A create needs no previous value.
 
 ## One at a time
 

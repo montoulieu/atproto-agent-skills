@@ -57,7 +57,7 @@ A new sign-in replaces the old grant. So `atagent login` asks again for what the
 - **An app's own API.** `--rpc METHOD --aud DID#ID` allows one method on one service, such as `--rpc app.bsky.feed.getTimeline --aud "did:web:api.bsky.app#bsky_appview"`. The call is then `atagent call query METHOD --proxy DID#ID`: the person's server forwards it to that service, signed as the person. `atagent whois` and `atagent app` show services. See [Call an app's API](../guides/call-an-app-api.md).
 - **Files.** `--blob TYPE` allows uploading files of one kind: `image/*`, `image/png`, `video/mp4`.
 - **Spaces.** `--space` asks for private data in one Space, or in every Space of one type. See [Private data (Spaces)](private-data.md#signing-in-to-a-space).
-- **Permission sets** (`include:<nsid>`) are bundles an app publishes; `atagent app` lists them. `atagent login` does not ask for them yet, and the scope check does not understand a grant made through one. A set is what the app's own client wants, usually more than one job needs.
+- **Permission sets** (`include:<nsid>`) are bundles an app publishes; `atagent app` lists them. Use `login --scope` for an approved set. Supported RPC checks account for the method and audience. See `atagent help bsky` for an example. A set is what the app's own client wants, usually more than one job needs.
 
 ## How long it lasts
 

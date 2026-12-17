@@ -2,7 +2,7 @@
 
 # Private data (Spaces)
 
-What a Space is, who can read it, how members share one, and what "private" does and does not promise. Spaces follow the atproto Spaces proposal (0016) and are in beta on atproto since 2026-12-01. `atagent` was written against `@atproto/space` 0.1.1 and PDS 0.7.1, and has not yet run against a production server.
+What a Space is, who can read it, how members share one, and what "private" does and does not promise. Spaces follow the atproto Spaces proposal (0016) and are in beta on atproto since 2026-12-01. The Space commands target `@atproto/space` 0.1.1 and PDS 0.7.1, and Space operations have been tested on local servers.
 
 ## What a Space is
 
@@ -90,12 +90,10 @@ Everything that takes access away needs `--confirm` (`ConfirmNeeded`). Tell the 
 
 ## Limits and what is not built
 
-Not built:
+See [Groups](groups.md) and [schema authoring](schema-authoring.md) for related operations. The following operations remain unavailable.
 
-- groups
 - files inside a Space
 - mirroring a Space into a local database (`atagent db sync` mirrors public collections only)
-- new types of Space or record: an app publishes those, under a domain it controls
 - managed Spaces, beyond reading what one says about itself
 
 A Space has no change-only-if-unchanged request. `put` and `delete` with `--if-cid` check the version just before the write, which is all a Space allows, so two writers can still cross.

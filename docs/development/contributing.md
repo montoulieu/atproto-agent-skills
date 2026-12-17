@@ -15,7 +15,9 @@ docs page.
 | `cli/src/commands/` | commands kept in files of their own: one `.mjs` file per command, loaded when the tool starts |
 | `cli/test/` | the unit tests (`node --test`), no network |
 | `cli/scripts/` | the script behind `npm run docs`, which regenerates the reference pages from the help |
-| `bin/atagent` | a one-line wrapper. Claude Code puts an enabled plugin's `bin/` folder on the path, so `atagent` is meant to work there as a bare command (not tried yet) |
+| `bin/atagent` | wrapper for the committed bundle |
+| `cli/dist/atagent.mjs` | generated with `npm run build` in `cli/` |
+| `opencode.mjs`, `opencode.json`, `package.json` | OpenCode plugin, project configuration and Git package |
 | `skills/` | the skills, one folder each with a `SKILL.md` |
 | `checks/` | the local test network and its walkthrough ([checks/README.md](../../checks/README.md)) |
 | `docs/` | this wiki. `docs/reference/commands.md`, `errors.md` and `limits.md` are generated |
@@ -27,7 +29,7 @@ Every fix is written test-first: a failing test before the code. Run the
 tests before you start and before you finish:
 
 ```bash
-cd cli && npm test
+cd cli && npm ci --ignore-scripts && npm run docs && npm run build && npm test
 ```
 
 How the tests are set up, and what else is checked by hand, is in
@@ -107,7 +109,7 @@ cd cli && npm run docs
 ```
 
 ```bash
-cd cli && npm test
+cd cli && npm ci --ignore-scripts && npm run docs && npm run build && npm test
 ```
 
 ## Adding a skill

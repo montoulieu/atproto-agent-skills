@@ -7,7 +7,6 @@ finding the apps that already exist, and keeping a local copy to query.
 
 New to atproto? Read [atproto basics](concepts/atproto-basics.md) first.
 An agent? Start with [AGENTS.md](../AGENTS.md), then [For agents](for-agents.md).
-Pages marked *coming* are placeholders that this release fills in.
 
 ## Start here
 
@@ -15,8 +14,9 @@ Pages marked *coming* are placeholders that this release fills in.
 | --- | --- |
 | [Getting started](getting-started.md) | How do I install the tool, look someone up, sign in, write and undo a record, make a Space and a local database? |
 | [For agents](for-agents.md) | How should an agent approach an atproto task, and which skill and commands fit it? |
-| [Install for your agent host](install.md) | *Coming.* How do I set it up in Claude Code, Codex, Cursor, VS Code, Gemini CLI or an MCP client? |
-| [MCP server mode](mcp.md) | *Coming.* How do I use `atagent` as an MCP server? |
+| [Install for your agent host](install.md) | How do I set it up in Claude Code, Codex, Cursor, VS Code, Gemini CLI or an MCP client? |
+| [Host checks](install-notes.md) | Which hosts and install paths were tested? |
+| [MCP server mode](mcp.md) | How do I use `atagent` as an MCP server? |
 
 ## Concepts
 
@@ -29,15 +29,15 @@ Pages marked *coming* are placeholders that this release fills in.
 | [Identity and agents](concepts/identity-and-agents.md) | Who is this account? Is it an agent, and whose? |
 | [Finding apps](concepts/finding-apps.md) | Is there already an app or record type for this job, and does anyone use it? |
 | [Local data](concepts/local-data.md) | What does the tool keep on this machine, and how do I use a per-app database? |
-| [Reading Bluesky](concepts/bluesky.md) | *Coming.* |
-| [Watching for changes](concepts/watching.md) | *Coming.* |
-| [Labels and moderation](concepts/labels-and-moderation.md) | *Coming.* |
-| [Memory](concepts/memory.md) | *Coming.* |
-| [Groups](concepts/groups.md) | *Coming.* |
-| [Messaging](concepts/messaging.md) | *Coming.* |
-| [Writing a schema](concepts/schema-authoring.md) | *Coming.* |
-| [Designing an app](concepts/app-design.md) | *Coming.* |
-| [Export](concepts/export.md) | *Coming.* |
+| [Reading Bluesky](concepts/bluesky.md) | |
+| [Watching for changes](concepts/watching.md) | |
+| [Labels and moderation](concepts/labels-and-moderation.md) | |
+| [Memory](concepts/memory.md) | |
+| [Groups](concepts/groups.md) | |
+| [Messaging](concepts/messaging.md) | |
+| [Writing a schema](concepts/schema-authoring.md) | |
+| [Designing an app](concepts/app-design.md) | |
+| [Export](concepts/export.md) | |
 
 ## Guides
 

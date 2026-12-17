@@ -18,15 +18,15 @@ what you wrote.
 atagent --version
 ```
 
-If the command is not found, run the tool by path. It is in the folder that
-holds this `skills/` folder:
+Use Node 24 or newer. If the command is missing, run the bundled tool
+from the folder containing `skills/`. No dependency installation is needed.
 
 ```bash
-node "<that folder>/cli/bin/atagent.mjs" --version
+node "<that folder>/cli/dist/atagent.mjs" --version
 ```
 
-Keep the quotes: the path may contain spaces. If it answers `NotInstalled`,
-run the one command in its hint. It needs Node 22.13 or newer.
+If the host exposes MCP tools, use `atagent_help` and the matching
+`atagent_<command>` tools. Use their structured arguments and flags.
 
 `atagent help` lists the commands. `atagent help <command>` explains one in full:
 options, what the output means, and what to do about each error. Read it
@@ -36,9 +36,9 @@ before first use of a command.
 
 - Results are JSON on stdout.
 - An error is one JSON line on stderr: `error` (a stable code), `message`,
-  and `hint`. **The hint says what to do next. Follow it.**
-- A refusal is information, not an obstacle. When the tool refuses a write,
-  it sent nothing.
+  and `hint`. Use the hint within the person’s permissions.
+- A refusal is information, not an obstacle. A preflight refusal sends no write.
+  For `OutcomeUnknown`, read the target before considering a retry.
 
 ## Rules
 
@@ -69,6 +69,19 @@ before first use of a command.
 | List, search or count many records; give an app its own store or cache | atproto-app-data |
 | Ask an app's own API as the person (a timeline, notifications, a search that needs a sign-in) | atproto-session, then `atagent help call` |
 | Attach a picture or another file to a record | atproto-records, then `atagent help blob` |
+| Read Bluesky profiles, feeds, threads, search and notifications | atproto-bluesky |
+| Inspect labels or report an account or record | atproto-moderation |
+| Read or send Bluesky direct messages | atproto-messaging |
+| Inspect groups and invitations, join or leave | atproto-groups |
+| Remember, find or forget facts on this machine | atproto-memory |
+| Follow public changes or poll a Space for a bounded interval | atproto-watch |
+| Back up a public repository or an accessible Space | atproto-portability |
+| Plan an app, choose record types and decide where data belongs | atproto-app-design |
+| Create, check, compare and publish Lexicon schemas | atproto-lexicon-authoring |
+| Implement an OAuth backend, route authorization and safe writes | atproto-app-server |
+| Build a durable index, handle missed events and reconcile deletes | atproto-app-index |
+| Test an app’s retries, concurrency and cross-server privacy | atproto-app-testing |
+| Deploy an app, migrate data and prepare rollback | atproto-app-shipping |
 
 `atagent help limits` lists what the tool does not do, and who does it
 instead. When a task needs one of those, say so plainly and do not offer it.

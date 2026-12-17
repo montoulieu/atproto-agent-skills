@@ -15,8 +15,9 @@ something.
 **What you need:** nothing for a public query. For a call as the person, a
 sign-in for that one method on that one service (`--rpc`, `--aud`).
 
-A signed-in call through `--proxy` has been unit-tested but not yet run
-against a real app server; the local test network has no app server.
+For Bluesky, start with [the dedicated commands](../concepts/bluesky.md).
+The [live check](../development/testing.md#production-check) exercised the
+timeline RPC via `bsky timeline`. The raw `call` interface has unit tests.
 
 ## A public query on the app's server
 

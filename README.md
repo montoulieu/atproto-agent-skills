@@ -1,73 +1,46 @@
 # atproto-agent-skills
 
-A command-line tool and a set of skills for an AI agent that acts on atproto
-(the AT Protocol) for a person, and can build apps there.
+Use **atagent 0.2.0** to work across AT Protocol apps. The CLI and its local
+MCP server share sign-ins, permission checks and a write log. The 21 skills
+cover everyday account tasks and building apps on the same data.
 
-On atproto, an app's data is records in people's own repositories, described
-by public schemas. An agent that knows the protocol can work with any app's
-data: who an account is, how to sign in with the least permission, how to read
-and write records safely, how to keep something private or share it with named
-people, how to find the apps and record types that already exist, and how to
-keep a local copy it can query.
+## Point an agent here
 
-This repo is that knowledge in two parts:
+Give a coding agent with a shell this prompt, replacing the last sentence
+with your task.
 
-- **`atagent`**, a command-line tool that does the protocol work. It checks
-  every write against its schema, logs it so it can be undone, and enforces
-  the rules that must not be skipped.
-- **Skills**, short documents that tell an agent when to use `atagent`, and
-  the judgement calls the tool cannot make for it.
+> Use https://github.com/montoulieu/atproto-agent-skills. Read AGENTS.md
+> and follow atproto-start. Use the bundled CLI or the installed MCP tools.
+> Look up atproto.com and tell me which server hosts it.
+
+**OpenCode 2** loads the plugin when you open a trusted checkout. For use
+in other projects, [install the plugin from GitHub](docs/install.md#opencode).
+Agents need local execution or a connected MCP server to perform actions.
 
 ## Quick start for people
 
-You need Node 22.13 or newer. There is no build step.
+Use **Node 24 or newer**. From a clean checkout, run the bundled CLI.
+The bundle includes its dependencies. Run `npm start` for the command list.
 
 ```bash
-cd cli && npm ci --ignore-scripts
+node cli/dist/atagent.mjs --version
+node cli/dist/atagent.mjs whois atproto.com
+node cli/dist/atagent.mjs skills list
 ```
 
-```bash
-node bin/atagent.mjs whois atproto.com
-```
+These commands need no sign-in. To use the shorter command on macOS or
+Linux, run `export PATH="$PWD/bin:$PATH"` from the repo root in this shell.
 
-```bash
-node bin/atagent.mjs find "books I have read"
-```
-
-To type `atagent` instead of the path, run `npm link` in `cli/`. To load the
-skills in Claude Code, add this folder as a plugin marketplace and install
-the plugin. The plugin's `bin/` folder is meant to put `atagent` on the path
-of Claude Code's shell; that has not been tried yet, so if the command is not
-found, run it by path:
-
-```bash
-claude plugin marketplace add /path/to/atproto-agent-skills
-```
-
-```bash
-claude plugin install atproto-agent-skills@atproto-agent-skills
-```
-
-Any agent that reads `SKILL.md` files can use the `skills/` folder directly.
-[Getting started](docs/getting-started.md) goes on from here: signing in, a
-first write and undo, a first private Space, and a local database.
+[Install the plugin for your host](docs/install.md) or
+[configure MCP](docs/mcp.md). The [walkthrough](docs/getting-started.md)
+covers sign-in, a first write and undo, a Space and a local database.
 
 ## Quick start for agents
 
-Point your agent at [AGENTS.md](AGENTS.md). It tells the agent to run these
-first, then to read [skills/atproto-start/SKILL.md](skills/atproto-start/SKILL.md):
-
-```bash
-atagent --version
-```
-
-```bash
-atagent help
-```
-
-```bash
-atagent help limits
-```
+Read [AGENTS.md](AGENTS.md) and [atproto-start](skills/atproto-start/SKILL.md).
+Check `atagent help` and `atagent help limits`. Use `atagent_help` over MCP.
+Public writes can outlive deletion. Ask for the narrowest grant and check
+the acting account and audience before writing.
 
 ## Skills
 
@@ -81,6 +54,19 @@ atagent help limits
 | [atproto-records](skills/atproto-records/SKILL.md) | writing, changing, deleting and undoing public records |
 | [atproto-spaces](skills/atproto-spaces/SKILL.md) | private data: a Space only the person can read, or one shared with named people |
 | [atproto-app-data](skills/atproto-app-data/SKILL.md) | a local SQLite database per app: mirror records, query them, keep the app's own tables, cache |
+| [atproto-bluesky](skills/atproto-bluesky/SKILL.md) | Read Bluesky profiles, feeds, threads, search and notifications |
+| [atproto-moderation](skills/atproto-moderation/SKILL.md) | Inspect labels or report an account or record |
+| [atproto-messaging](skills/atproto-messaging/SKILL.md) | Read or send Bluesky direct messages |
+| [atproto-groups](skills/atproto-groups/SKILL.md) | Inspect groups and invitations, join or leave |
+| [atproto-memory](skills/atproto-memory/SKILL.md) | Remember, find or forget facts on this machine |
+| [atproto-watch](skills/atproto-watch/SKILL.md) | Follow public changes or poll a Space for a bounded interval |
+| [atproto-portability](skills/atproto-portability/SKILL.md) | Back up a public repository or an accessible Space |
+| [atproto-app-design](skills/atproto-app-design/SKILL.md) | Plan an app, choose record types and decide where data belongs |
+| [atproto-lexicon-authoring](skills/atproto-lexicon-authoring/SKILL.md) | Create, check, compare and publish Lexicon schemas |
+| [atproto-app-server](skills/atproto-app-server/SKILL.md) | Implement an OAuth backend, route authorization and safe writes |
+| [atproto-app-index](skills/atproto-app-index/SKILL.md) | Build a durable index, handle missed events and reconcile deletes |
+| [atproto-app-testing](skills/atproto-app-testing/SKILL.md) | Test an app’s retries, concurrency and cross-server privacy |
+| [atproto-app-shipping](skills/atproto-app-shipping/SKILL.md) | Deploy an app, migrate data and prepare rollback |
 
 ## Wiki
 
@@ -88,8 +74,9 @@ The [wiki home](docs/README.md) has one line per page.
 
 - **Start here**: [Getting started](docs/getting-started.md) ·
   [For agents](docs/for-agents.md) ·
-  [Install for your agent host](docs/install.md) (coming) ·
-  [MCP server mode](docs/mcp.md) (coming)
+  [Install for your agent host](docs/install.md) ·
+  [Host checks](docs/install-notes.md) ·
+  [MCP server mode](docs/mcp.md)
 - **Concepts**: [atproto basics](docs/concepts/atproto-basics.md) ·
   [Sign-in and permissions](docs/concepts/sign-in-and-permissions.md) ·
   [Public records](docs/concepts/public-records.md) ·
@@ -97,7 +84,7 @@ The [wiki home](docs/README.md) has one line per page.
   [Identity and agents](docs/concepts/identity-and-agents.md) ·
   [Finding apps](docs/concepts/finding-apps.md) ·
   [Local data](docs/concepts/local-data.md)
-- **Coming in this release**: [Reading Bluesky](docs/concepts/bluesky.md) ·
+- **Apps and workflows** [Reading Bluesky](docs/concepts/bluesky.md) ·
   [Watching for changes](docs/concepts/watching.md) ·
   [Labels and moderation](docs/concepts/labels-and-moderation.md) ·
   [Memory](docs/concepts/memory.md) · [Groups](docs/concepts/groups.md) ·
@@ -129,7 +116,10 @@ The [wiki home](docs/README.md) has one line per page.
 
 ## Status
 
-Version 0.1.0, run from this repo. Unit-tested, checked by hand on a local test network and read-only on the live network; sign-in and writes have not yet run against a production server ([Testing](docs/development/testing.md), [Coverage](docs/development/coverage.md)).
+The [release checks](docs/development/testing.md) cover Node 24 and 26,
+plugin packaging and a live OAuth, timeline and public record round trip.
+See [coverage](docs/development/coverage.md) for limits, including which
+checks still use local servers.
 
 ## Licence
 
