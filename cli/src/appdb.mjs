@@ -254,6 +254,36 @@ export async function syncCollection(app, { did, handle = null, pds, collection 
   })
 }
 
+// Keeps an app's records table up to date one change at a time, for a
+// stream of changes (atagent watch --into). The database stays open until
+// close(). A create or update replaces the row; a delete removes it.
+export async function recordWriter(app, ctx) {
+  const db = await openDb(app, ctx)
+  const upsert = db.prepare(
+    'INSERT INTO records (uri, did, collection, rkey, cid, value, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT (uri) DO UPDATE SET cid = excluded.cid, value = excluded.value, synced_at = excluded.synced_at',
+  )
+  const remove = db.prepare('DELETE FROM records WHERE uri = ?')
+  const removeAccount = db.prepare('DELETE FROM records WHERE did = ?')
+  return {
+    put({ uri, did, collection, rkey, cid, value }) {
+      if (!isNsid(collection)) throw new AtagentError('InvalidCollection', `Not a collection NSID: ${collection}`)
+      upsert.run(uri, did, collection, rkey, cid, JSON.stringify(value ?? null), new Date().toISOString())
+    },
+    remove(uri) {
+      return Number(remove.run(uri).changes)
+    },
+    // An account that was taken down, suspended, deactivated or deleted is not
+    // kept in copies either.
+    removeAccount(did) {
+      return Number(removeAccount.run(did).changes)
+    },
+    close() {
+      db.close()
+    },
+  }
+}
+
 export async function syncAll(app, ctx) {
   const mirrors = await withDb(app, ctx, { readOnly: true }, (db) => plain(db.prepare('SELECT did, handle, pds, collection FROM mirrors').all()))
   const results = []

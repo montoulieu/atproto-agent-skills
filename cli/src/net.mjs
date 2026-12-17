@@ -58,9 +58,24 @@ async function assertPublic(url, lookup) {
   if (addresses.some((entry) => isPrivateAddress(entry.address))) throw refused(url, 'its name points at a private or local address')
 }
 
-export function realNet(env = process.env, { fetch: send = fetch, lookup = dnsLookup } = {}) {
+// A stream (WebSocket) is held to the same rule as a request: wss only, to a
+// public address. The check is the one fetch makes, on the https form of the
+// address; a WebSocket handshake never follows a redirect.
+async function assertPublicSocket(url, lookup) {
+  if (url.protocol !== 'wss:') throw refused(url, 'it is not wss')
+  await assertPublic(new URL(url.href.replace(/^wss:/, 'https:')), lookup)
+}
+
+export function realNet(env = process.env, { fetch: send = fetch, lookup = dnsLookup, WebSocket: Socket = globalThis.WebSocket } = {}) {
   const local = Boolean(env.ATAGENT_ALLOW_HTTP)
   return {
+    // Opens a WebSocket. It is returned as soon as it is made; its events say
+    // when it opens, and whether it failed.
+    openSocket: async (url, protocols) => {
+      const target = new URL(String(url))
+      if (!local) await assertPublicSocket(target, lookup)
+      return new Socket(target.href, protocols)
+    },
     plcUrl: (env.ATAGENT_PLC_URL ?? 'https://plc.directory').replace(/\/$/, ''),
     // A relay knows which accounts hold records of a given type.
     relayUrl: (env.ATAGENT_RELAY_URL ?? 'https://bsky.network').replace(/\/$/, ''),
@@ -86,11 +101,15 @@ export function realNet(env = process.env, { fetch: send = fetch, lookup = dnsLo
       }
       if (res.status >= 300 && res.status < 400) {
         const to = res.headers.get('location')
-        throw new AtagentError(
+        const refusal = new AtagentError(
           'RedirectRefused',
           `${target.host} answered with a redirect${to ? ` to ${to}` : ''}, which was not followed.`,
           'atagent never follows a redirect: a server could use one to make it read from somewhere else. If the address was typed by hand, use the one it points to.',
         )
+        // Where it pointed, for a caller that checks what it gets back (a file
+        // named by its CID) and asks for it again, under the same rules.
+        if (to && URL.canParse(to, target)) refusal.location = new URL(to, target).href
+        throw refusal
       }
       return res
     },
