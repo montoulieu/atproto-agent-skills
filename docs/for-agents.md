@@ -49,7 +49,7 @@ each error. Where a skill and the help differ, the help is current.
 | exit 1 | an error (the JSON line on stderr); also `validate` when the record is not valid |
 | exit 2 | a wrong command line: plain text on stderr |
 
-Read the hint within the scope of the person’s instructions. It usually holds the exact
+Read the hint within the scope of the person's instructions. It usually holds the exact
 command to run or the question to put to the person. Three rules cover most
 codes:
 
@@ -106,7 +106,7 @@ Check the target after an unknown outcome. Every code is in [Errors](reference/e
 | Create, check, compare and publish Lexicon schemas | [atproto-lexicon-authoring](../skills/atproto-lexicon-authoring/SKILL.md) | `schema` | [Skill reference](reference/skills.md#atproto-lexicon-authoring) |
 | Implement an OAuth backend, route authorization and safe writes | [atproto-app-server](../skills/atproto-app-server/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-server) |
 | Build a durable index, handle missed events and reconcile deletes | [atproto-app-index](../skills/atproto-app-index/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-index) |
-| Test an app’s retries, concurrency and cross-server privacy | [atproto-app-testing](../skills/atproto-app-testing/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-testing) |
+| Test an app's retries, concurrency and cross-server privacy | [atproto-app-testing](../skills/atproto-app-testing/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-testing) |
 | Deploy an app, migrate data and prepare rollback | [atproto-app-shipping](../skills/atproto-app-shipping/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-shipping) |
 
 ## What to report after a write
@@ -156,9 +156,10 @@ would do and what you need from them.
 ## What the tool does not do
 
 `atagent help limits` lists what the tool does not do and who does it
-instead: changes to the account itself, batch writes, live streams, groups,
-files inside a Space, and more. When a task needs one of those, say so
-plainly and do not offer it. The same list is in [Limits](reference/limits.md).
+instead: changes to the account itself, batch writes, always-on background
+streams, group administration, files inside a Space, and more. When a task
+needs one of those, say so plainly and do not offer it. The same list is in
+[Limits](reference/limits.md).
 
 ---
 

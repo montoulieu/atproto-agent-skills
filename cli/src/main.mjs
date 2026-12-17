@@ -484,7 +484,7 @@ export async function run(argv, io = {}) {
       const mod = commands.find((c) => c.name === topic)
       const page =
         topic === 'errors'
-          ? [TOPICS.errors, errorsSection(commands)].filter(Boolean).join('\n')
+          ? [TOPICS.errors, errorsSection(commands)].filter(Boolean).join('\n\n')
           : (COMMANDS[topic] ?? TOPICS[topic] ?? mod?.help ?? commands.find((c) => c.topics?.[topic])?.topics[topic])
       if (!page) throw new UsageError(`Unknown command: ${topic}`)
       return stdout(page.replace(/\n*$/, '\n')), 0

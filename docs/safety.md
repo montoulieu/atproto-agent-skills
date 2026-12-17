@@ -10,7 +10,7 @@ What `atagent` makes sure of on every run, what it refuses to do, and which deci
 
 - Public repository writes require `--public`. Creating or replacing a record in a Space with open or uncertain visibility requires explicit public acknowledgement too. Never use this option to satisfy a private request.
 - Missing permissions stop the mutation. Reads may be needed to check grants or visibility.
-- By default, a write requires validation. An unpublished type can use a local schema. A failed lookup cannot substitute one. Skipping validation with `--no-validate` requires the person’s informed agreement.
+- By default, a write requires validation. An unpublished type can use a local schema. A failed lookup cannot substitute one. Skipping validation with `--no-validate` requires the person's informed agreement.
 - A record key that is not valid, or not the kind its schema asks for, is refused. So is a `createdAt` more than ten minutes from the clock, unless the record is marked as an import.
 - A mention, link or tag that sits on the wrong words is refused. A schema cannot see that; the tool looks at what each range really covers.
 - A field the schema does not define is named in the result, so a misspelt field name does not pass unnoticed.

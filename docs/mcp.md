@@ -2,15 +2,11 @@
 
 # MCP server mode
 
-Ask “What can I do with atproto?” for an optional tour. The server
-includes brief guidance in its instructions for clients without skills.
-You can also share [ONBOARDING.md](../ONBOARDING.md) directly. The
-welcome needs no tool calls.
-
-The plugin starts the local server over standard input and output. For
-manual setup, replace the absolute path below and ensure the host can find
-Node 24 or newer. Use the host’s own server settings if its JSON wrapper
-differs.
+`atagent` can run as a local stdio MCP server for hosts without shell access or
+clients that prefer structured tool calls. The plugin starts it automatically;
+for manual setup, replace the absolute path below and make sure the host has
+Node 24 or newer on its path (adjust the outer JSON wrapper if your client uses
+a different config format):
 
 ```json
 {
@@ -25,9 +21,9 @@ differs.
 
 ## Check the connection
 
-The server writes protocol messages to stdout and diagnostics to stderr.
-A process waiting for input is normal. Look for `atagent_help` in the
-client’s tool list. Try these read-only calls before granting access.
+The server writes protocol messages to stdout and diagnostics to stderr, so a
+process waiting on stdin is normal. Look for `atagent_help` in your client's
+tool list, and try a few read-only calls before granting account access:
 
 | Tool | Arguments |
 | --- | --- |
@@ -36,9 +32,9 @@ client’s tool list. Try these read-only calls before granting access.
 | `atagent_ls` | `{"args":["atproto.com","site.standard.document"],"flags":{"limit":"1"}}` |
 
 Pass positional words in `args`, switches as booleans in `flags` without
-leading dashes and repeatable flags as lists. For stdin use `-` as the
-argument and supply the record in `input`. Paths refer to the server’s
-machine. Check `isError` and read the returned error, message and hint.
+leading dashes, and repeatable flags as lists. For stdin, pass `-` as the
+argument and supply the record in `input`. File paths resolve on the server's
+machine. Always check `isError` and read the returned error, message, and hint.
 
 ## Sign in
 

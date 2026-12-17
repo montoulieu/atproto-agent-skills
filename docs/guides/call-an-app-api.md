@@ -15,9 +15,8 @@ something.
 **What you need:** nothing for a public query. For a call as the person, a
 sign-in for that one method on that one service (`--rpc`, `--aud`).
 
-For Bluesky, start with [the dedicated commands](../concepts/bluesky.md).
-The [live check](../development/testing.md#production-check) exercised the
-timeline RPC via `bsky timeline`. The raw `call` interface has unit tests.
+For Bluesky timelines, profiles, threads, and notifications, prefer the
+dedicated `atagent bsky` commands ([Reading Bluesky](../concepts/bluesky.md)).
 
 ## A public query on the app's server
 

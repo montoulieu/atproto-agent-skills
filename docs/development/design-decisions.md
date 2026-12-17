@@ -86,11 +86,12 @@ cannot drift from the tool. The same help is in
 
 Node ships SQLite, so this costs no dependency.
 
-- `atagent.db` holds the sign-in grants, the write log and the locks. The
-  folder is owner-only (0700) and the file is 0600, re-locked on every open.
-  It lives in the user's state folder (`$ATAGENT_HOME`, else
-  `$XDG_STATE_HOME/atagent`, else `~/.local/state/atagent`), never in a
-  project.
+- `atagent.db` holds the sign-in grants, the write log, watch cursors, and
+  refresh locks. The folder is owner-only (0700) and the file is 0600,
+  re-locked on every open. It lives in the user's state folder
+  (`$ATAGENT_HOME`, else `$XDG_STATE_HOME/atagent`, else
+  `~/.local/state/atagent`), never in a project.
+- `memory.db` holds local agent memory ([Memory](../concepts/memory.md)).
 - `apps/<name>.db` is one small database per app. See below.
 
 Refresh tokens are single-use, so two `atagent` processes refreshing the same
@@ -133,8 +134,10 @@ Limits, on purpose:
 
 - A sync re-lists the whole collection, so this is for collections in the
   thousands, not millions.
-- Following many accounts live needs a streaming index, which is a later
-  skill (`atproto-app-index`, see the [Roadmap](roadmap.md)).
+- Always-on ingestion across many accounts needs a dedicated streaming
+  indexer (see `atproto-app-index` and [Designing an app](../concepts/app-design.md));
+  for bounded updates, `atagent watch --into <app>` applies public changes
+  to a local mirror.
 - The mirror is a copy. Before acting on something where freshness matters,
   read the record again.
 

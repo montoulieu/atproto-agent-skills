@@ -134940,7 +134940,7 @@ Give a log id or --older-than, one of the two.`);
       const topic = command13 === "help" ? args[0] : command13;
       if (!topic) return stdout(general()), 0;
       const mod3 = commands.find((c) => c.name === topic);
-      const page = topic === "errors" ? [TOPICS.errors, errorsSection(commands)].filter(Boolean).join("\n") : COMMANDS[topic] ?? TOPICS[topic] ?? mod3?.help ?? commands.find((c) => c.topics?.[topic])?.topics[topic];
+      const page = topic === "errors" ? [TOPICS.errors, errorsSection(commands)].filter(Boolean).join("\n\n") : COMMANDS[topic] ?? TOPICS[topic] ?? mod3?.help ?? commands.find((c) => c.topics?.[topic])?.topics[topic];
       if (!page) throw new UsageError(`Unknown command: ${topic}`);
       return stdout(page.replace(/\n*$/, "\n")), 0;
     }

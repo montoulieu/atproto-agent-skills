@@ -41,7 +41,7 @@ Edit `plugin.json` for shared plugin metadata and `mcp.json` for the
 server command. Run `npm run manifests` in `cli/` and commit the results.
 The generator writes the Codex catalog in `.agents/plugins/`, the Claude
 and Cursor files in `.claude-plugin/` and `.cursor-plugin/`, the Gemini
-extension manifest and Antigravity’s `mcp_config.json`. The tests check
+extension manifest and Antigravity's `mcp_config.json`. The tests check
 for drift. Hosts can install directly without a generation step.
 
 Keep host-specific variables in `cli/scripts/manifests.mjs`. OpenCode and

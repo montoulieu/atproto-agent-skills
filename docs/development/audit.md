@@ -57,14 +57,19 @@ The guards it added were then walked through by hand on the local test
 network, steps 23 to 33 of the [walkthrough](../../checks/README.md), and
 tried with fresh agents ([the audit trials](trials.md#the-audit-trials)).
 
-## Left open, and why
+## Left open at the time of the audit, and why
+
+Items marked below as shipped later were added after the initial 2026-12-17
+audit; see [Coverage](coverage.md) for current status.
 
 - **Several records in one request.** Left out on purpose. It would be one
   log entry and one undo for many changes, and the checks are per record.
-- **New record and Space types.** Publishing a schema needs a domain that
-  someone controls ([decision 15](open-decisions.md)).
-- **A live stream of changes.** A different kind of program from a command
-  that runs and exits ([decision 8](open-decisions.md)).
+- **New record and Space types** *(later shipped as `atagent schema`)*.
+  Publishing a schema needs a domain that someone controls
+  ([decision 15](open-decisions.md)).
+- **A live stream of changes** *(bounded watches later shipped as `atagent watch`)*.
+  An always-on stream is a different kind of program from a command that
+  runs and exits ([decision 8](open-decisions.md)).
 - **Verifying public records.** [Decision 16](open-decisions.md).
 - **The permission parser is looser than the server's.** It errs toward
   asking the person again, and the server has the last word.

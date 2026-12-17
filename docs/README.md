@@ -30,15 +30,15 @@ An agent? Start with [AGENTS.md](../AGENTS.md), then [For agents](for-agents.md)
 | [Identity and agents](concepts/identity-and-agents.md) | Who is this account? Is it an agent, and whose? |
 | [Finding apps](concepts/finding-apps.md) | Is there already an app or record type for this job, and does anyone use it? |
 | [Local data](concepts/local-data.md) | What does the tool keep on this machine, and how do I use a per-app database? |
-| [Reading Bluesky](concepts/bluesky.md) | |
-| [Watching for changes](concepts/watching.md) | |
-| [Labels and moderation](concepts/labels-and-moderation.md) | |
-| [Memory](concepts/memory.md) | |
-| [Groups](concepts/groups.md) | |
-| [Messaging](concepts/messaging.md) | |
-| [Writing a schema](concepts/schema-authoring.md) | |
-| [Designing an app](concepts/app-design.md) | |
-| [Export](concepts/export.md) | |
+| [Reading Bluesky](concepts/bluesky.md) | How do I read Bluesky profiles, timelines, threads, search results and notifications? |
+| [Watching for changes](concepts/watching.md) | How do I follow new public records or poll a Space for a bounded window? |
+| [Labels and moderation](concepts/labels-and-moderation.md) | What are moderation labels, how do self-labels work, and what does reporting do? |
+| [Memory](concepts/memory.md) | How does local agent memory work on this machine, and what stays out of it? |
+| [Groups](concepts/groups.md) | What is an Atmosphere Group, and how do I inspect, join or leave one? |
+| [Messaging](concepts/messaging.md) | How do Bluesky direct messages work, and how can agents coordinate today? |
+| [Writing a schema](concepts/schema-authoring.md) | How do I design, check, diff and publish a new Lexicon schema? |
+| [Designing an app](concepts/app-design.md) | Where should an atproto app's data live, and how do the six app-building skills fit together? |
+| [Export](concepts/export.md) | How do I back up a public account or a Space, and how is integrity checked? |
 
 ## Guides
 

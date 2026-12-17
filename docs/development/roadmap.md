@@ -10,7 +10,7 @@ questions and candidates for future work.
 The [app design guide](../concepts/app-design.md) links the six skills
 for design, schema authoring, servers, indexing, testing and shipping.
 Two proposed follow-ups are `atproto-agent-identity-ui` for attribution and
-`atproto-app-as-skill` for exposing an app’s workflows to other agents.
+`atproto-app-as-skill` for exposing an app's workflows to other agents.
 
 ## Data and identity
 

@@ -96,5 +96,5 @@ atagent db exec reading "CREATE VIEW books AS SELECT did, value ->> '$.title' AS
 
 ---
 
-Next: [Safety](../safety.md)
+Next: [Reading Bluesky](bluesky.md)
 See also: [Mirror and query records](../guides/mirror-and-query-records.md), [atproto-app-data skill](../../skills/atproto-app-data/SKILL.md), [Commands: db](../reference/commands.md#db), [Configuration](../reference/configuration.md)

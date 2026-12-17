@@ -2,21 +2,19 @@
 
 # Install for your agent host
 
-Install Node 24 or newer where the host runs its tools. The plugin contains
-a bundled CLI, a local MCP server and the [skills](reference/skills.md).
-Choose one installation method to avoid duplicate tools.
-
-The [optional tour](../ONBOARDING.md) works in chat from the guide alone.
-Once installed, ask “What can I do with atproto?” to try it in your host.
+Requires **Node 24 or newer** where your agent host runs its tools. The plugin
+packages the bundled `atagent` CLI, its local MCP server, and all 22
+[skills](reference/skills.md). Pick one installation method below so your host
+does not register duplicate tools.
 
 ## Choose a setup
 
-- **Give an agent a link.** Share the [repo prompt](../README.md#point-an-agent-here).
+- **Give an agent a link.** Share the [repo prompt](../README.md#or-share-a-prompt-in-chat).
 - **Work inside this checkout.** Open a trusted clone of `main`. Codex,
   Gemini CLI and OpenCode can follow `.agents/skills` to the shared
   `skills/` directory. Use the bundled CLI for actions. The link alone
   does not register an MCP server.
-- **Use the tools across projects.** Install your host’s plugin below.
+- **Use the tools across projects.** Install your host's plugin below.
   Skip a second skills install. Inside the source checkout, Codex may
   list both the installed and project skills.
 - **Use a host without plugins.** Choose [skills only](#skills-only)
@@ -88,7 +86,7 @@ codex plugin add atproto-agent-skills@atproto-agent-skills
 codex mcp list
 ```
 
-Start a new chat and ask “What can I do with atproto?” For a local
+Start a new chat and ask "What can I do with atproto?" For a local
 development install, use `codex plugin marketplace add "$PWD"` from a
 clean checkout as the first command. Check that `atagent` points to the
 installed bundle. Cached installs can differ from your working tree.
@@ -103,27 +101,27 @@ and use the same local account state as the CLI.
 **Install the dev extension**
 
 1. Install [Rust via rustup](https://rustup.rs/) for the extension build.
-2. In Zed’s Extensions view, click **Install Dev Extension** and select the
-   checkout’s `zed/` directory. Keep it next to `cli/` when building.
+2. In Zed's Extensions view, click **Install Dev Extension** and select the
+   checkout's `zed/` directory. Keep it next to `cli/` when building.
 3. Open **Settings → AI → MCP Servers**. Look for a green indicator
    next to `atagent`. The extension adds tools to the existing Agent
    Panel and has no separate view.
-4. In the Agent Panel, ask “What can I do with atproto?” for the optional
-   tour or try “Use atagent_help to explain whois.” Neither needs sign-in.
+4. In the Agent Panel, ask "What can I do with atproto?" for the optional
+   tour or try "Use atagent_help to explain whois." Neither needs sign-in.
 
 If the server times out after installing an older build, update the checkout
-and rebuild the dev extension in Zed. The extension uses Zed’s Node
+and rebuild the dev extension in Zed. The extension uses Zed's Node
 executable. If needed, set `node.path` in Zed settings to the absolute
 path printed by `node -p process.execPath` with Node 24 or newer.
 
 Zed compiles the bundled CLI into the extension. It copies the server
-into Zed’s extension work directory and starts it with Node. Rebuild the
-extension after updating the checkout. See [Zed’s dev extension guide](https://zed.dev/docs/extensions/developing-extensions).
+into Zed's extension work directory and starts it with Node. Rebuild the
+extension after updating the checkout. See [Zed's dev extension guide](https://zed.dev/docs/extensions/developing-extensions).
 
 **Direct MCP setup**
 
 [Zed plans to deprecate MCP extensions](https://zed.dev/docs/extensions/mcp-extensions).
-You can also use [Zed’s local MCP configuration](https://zed.dev/docs/ai/mcp)
+You can also use [Zed's local MCP configuration](https://zed.dev/docs/ai/mcp)
 without Rust. This also works with v0.2.1. Merge the following
 into your user settings, replacing the path and preserving existing servers.
 
@@ -142,7 +140,7 @@ into your user settings, replacing the path and preserving existing servers.
 
 For all 22 [Zed Agent skills](https://zed.dev/docs/ai/skills), run the
 [skills install command](#skills-only) below. Use `~/.agents/skills`
-for all projects or another project’s `.agents/skills` directory for
+for all projects or another project's `.agents/skills` directory for
 just that project. The extension leaves these directories alone. The MCP server
 includes brief tour instructions even without the skill files.
 
@@ -153,7 +151,7 @@ includes brief tour instructions even without the skill files.
 | Gemini CLI | Run `gemini extensions install "$PWD"`, review trust and confirm with `gemini extensions list`. |
 | Antigravity | Run `agy plugin install "$PWD"`, then `agy plugin list`. |
 | Cursor | Import the repository as a local plugin. Check the MCP command resolves to the installed bundle. |
-| VS Code with Copilot | Use the command palette’s plugin installation from source and select the checkout. |
+| VS Code with Copilot | Use the command palette's plugin installation from source and select the checkout. |
 | GitHub Copilot CLI | Try one session with `copilot --plugin-dir "$PWD"`. |
 | Other MCP clients | Use the [stdio configuration](mcp.md) with an absolute path. |
 
@@ -170,7 +168,7 @@ uses `~/.agents/skills`.
 node cli/dist/atagent.mjs skills install --to "$HOME/.agents/skills"
 ```
 
-This checkout’s own `.agents/skills` is a link to the shipped directory.
+This checkout's own `.agents/skills` is a link to the shipped directory.
 Put unrelated skills in your user directory or another project.
 
 The command links the skills by default and refuses conflicting names. Preserve any

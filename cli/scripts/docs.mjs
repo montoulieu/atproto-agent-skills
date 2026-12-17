@@ -128,7 +128,9 @@ function errorsPage(text) {
   const codes = new Map()
   for (const s of sections) {
     for (const m of s.body.matchAll(/^ {2}([A-Z][A-Za-z0-9]+)\b/gm)) {
-      codes.set(m[1], [...(codes.get(m[1]) ?? []), s.heading])
+      const list = codes.get(m[1]) ?? []
+      if (!list.includes(s.heading)) list.push(s.heading)
+      codes.set(m[1], list)
     }
   }
   const index = [

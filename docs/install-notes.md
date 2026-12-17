@@ -2,56 +2,44 @@
 
 # Host checks
 
+Which agent hosts and installation paths were verified, and what remains untested interactively. All checks ran from a clean checkout on macOS using temporary configuration directories and the bundled CLI (`cli/dist/atagent.mjs`) without `node_modules`.
+
 ## Shared setup on main
 
-Codex CLI and Gemini CLI discovered all 22 skills through the checkout’s
-`.agents/skills` link. OpenCode listed 22 distinct skills and connected
-to MCP. In isolated profiles, the Codex and Claude Code marketplace
-installs resolved the bundled server. Gemini and Antigravity passed
-validation. Cursor and portable plugin coverage is limited to schema
-and configuration checks. The host manifests still have the same contents.
+- Codex CLI and Gemini CLI discovered all 22 skills through the checkout's `.agents/skills` link.
+- OpenCode listed 22 distinct skills and connected to MCP.
+- In isolated profiles, the Codex and Claude Code marketplace installs resolved the bundled server.
+- Gemini CLI and Antigravity passed validation, while Cursor and portable plugin coverage is limited to schema and configuration checks. The generated host manifests remain identical in contents.
 
 ## Zed on main
 
-Zed 1.33.0 on macOS started the extension and received all 35 tools in
-an isolated profile. The test used a Node executable path containing a
-space and observed the MCP initialization and tool list responses.
-The extension asks Zed for its Node path because Zed resolves a bare
-`node` relative to the extension’s work directory. Earlier builds could
-time out during initialization.
+Zed 1.33.0 on macOS started the [dev extension](install.md#zed) and received all 35 tools in an isolated profile, including with a Node executable path containing spaces (observed both MCP initialization and tool-list responses). The extension asks Zed for its resolved Node path because Zed resolves a bare `node` relative to the extension's work directory, which caused timeouts in earlier builds.
 
-A live model-driven tool call in the Agent Panel remains unverified.
-The [dev extension](install.md#zed) is available from source and has
-not been submitted to the marketplace.
+A live model-driven tool call in Zed's Agent Panel remains unverified. The dev extension is installed from source and has not been submitted to the Zed marketplace.
 
 ## Version 0.2.1 and optional onboarding
 
-In a clean checkout, OpenCode registered all 22 skills and returned the
-guide text for `atproto-onboarding`. Codex CLI cached 22 skills. Claude
-Code installed the plugin and connected to MCP. Gemini and Antigravity
-passed validation, and the packed plugin included both the guide and skill.
-Cursor and the portable manifests passed schema checks. See the
-[conversation trials](development/trials.md#optional-onboarding) for how
-agents handled the tour. Live conversations in each editor remain untested.
+The 0.2.1 release added `atproto-onboarding` (22 skills total) and verified packaging across hosts: OpenCode registered all 22 skills and returned the tour guide, Codex CLI cached 22 skills, Claude Code installed the plugin and connected to MCP, Gemini CLI and Antigravity passed validation with both `ONBOARDING.md` and `atproto-onboarding` packed, and Cursor plus the portable manifests passed schema checks.
 
-## Version 0.2.0
+See [conversation trials](development/trials.md#optional-onboarding) for how agents handled the tour. Live interactive conversations inside each editor remain untested.
 
-These checks used a clean copy on macOS and temporary configuration
-directories. The CLI ran from the bundled file without node_modules.
+## Host compatibility matrix (baseline from 0.2.0)
 
-| Host | Checked | Remaining limits |
+| Host | Checked | Known caveats |
 | --- | --- | --- |
-| OpenCode 2.2.7 | Project plugin in a checkout with spaces in its path and an unpacked package in a separate project. 21 skills registered and MCP connected. | A first listing can return before startup finishes. |
-| Claude Code | Local marketplace install, enabled plugin, MCP connected | Validator flags missing author information and ignores root CLAUDE.md as plugin context. |
-| Codex CLI | Local marketplace install, 21 skill files in cache, MCP command resolved to installed bundle | Desktop discovery and an interactive tool call in Codex still need separate checks. |
-| Gemini CLI | Extension validation | Live session untested for this build. |
-| Antigravity | Validator found 21 skills and one server | Root AGENTS.md and GEMINI.md are ignored. The host warns about long tool names. Keep names within 31 characters after its prefix. |
-| Cursor | Plugin and marketplace schema checks | Check plugin discovery and MCP root substitution in the editor. |
-| VS Code and Copilot CLI | Portable manifests checked against the Agent Plugins schema | Interactive install untested. |
+| OpenCode 2.2.7 | Project plugin in a checkout with spaces in its path, plus an unpacked package in a separate project; skills registered and MCP connected. | A first listing can return before startup finishes. |
+| Claude Code | Local marketplace install, enabled plugin, MCP connected. | Validator flags missing author metadata and ignores root `CLAUDE.md` as plugin context. |
+| Codex CLI | Local marketplace install, skill cache populated, MCP command resolved to installed bundle. | Desktop discovery and interactive tool calls in Codex still need separate checks. |
+| Gemini CLI | Extension validation. | Live interactive session untested. |
+| Antigravity | Validator found skills and the MCP server. | Root `AGENTS.md` and `GEMINI.md` are ignored; keep tool names within 31 characters after the host prefix. |
+| Cursor | Plugin and marketplace schema checks. | Verify plugin discovery and MCP root variable expansion inside the editor. |
+| VS Code and Copilot CLI | Portable manifests checked against the Agent Plugins schema. | Interactive install untested. |
 
-The CLI and MCP server both report 0.2.0. A direct stdio handshake lists 35
-tools. Use the bundle from the installed copy when debugging a cached plugin.
-If a different account list appears, check which state folder the host uses.
+## Debugging notes
+
+- A direct stdio MCP handshake lists 35 tools.
+- When debugging a cached plugin install, check the version reported by the installed copy's bundle rather than your working tree.
+- If a host shows a different list of signed-in accounts than your terminal, check which state folder (`ATAGENT_HOME` / `XDG_STATE_HOME`) the host provides.
 
 ---
 

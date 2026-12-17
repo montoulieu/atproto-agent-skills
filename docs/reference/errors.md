@@ -31,6 +31,7 @@ question to put to the person. Three rules cover most codes:
 - [Do not trust it](#do-not-trust-it)
 - [A write that was sent](#a-write-that-was-sent)
 - [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool)
+- [From the other commands](#from-the-other-commands)
 
 ## Every code
 
@@ -42,28 +43,28 @@ question to put to the person. Three rules cover most codes:
 | `AlreadyOwner` | [About a Space](#about-a-space) |
 | `AppNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `BlobMismatch` | [Do not trust it](#do-not-trust-it) |
-| `BreakingChange` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `BreakingChange` | [From the other commands](#from-the-other-commands) |
 | `BroadScope` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `CannotUndo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ChangedSince` | [A write that was sent](#a-write-that-was-sent) |
 | `CollectionTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `ConfirmNeeded` | [Needs the person](#needs-the-person), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `CursorTooOld` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ConfirmNeeded` | [Needs the person](#needs-the-person), [From the other commands](#from-the-other-commands) |
+| `CursorTooOld` | [From the other commands](#from-the-other-commands) |
 | `DidMismatch` | [Do not trust it](#do-not-trust-it) |
 | `DidNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `DidUnavailable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
-| `DnsNotSet` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `ExportIncomplete` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `ExportMismatch` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `ExportUnverified` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `DnsNotSet` | [From the other commands](#from-the-other-commands) |
+| `ExportIncomplete` | [From the other commands](#from-the-other-commands) |
+| `ExportMismatch` | [From the other commands](#from-the-other-commands) |
+| `ExportUnverified` | [From the other commands](#from-the-other-commands) |
 | `FileExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileNotFound` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `FileTooLarge` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `GroupHostUnknown` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `GroupHostUnknown` | [From the other commands](#from-the-other-commands) |
 | `HandleAmbiguous` | [Do not trust it](#do-not-trust-it) |
 | `HandleNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `HandleUnverified` | [Do not trust it](#do-not-trust-it) |
-| `ImportTooLarge` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ImportTooLarge` | [From the other commands](#from-the-other-commands) |
 | `InvalidAppName` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidCollection` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `InvalidIdentifier` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -80,60 +81,60 @@ question to put to the person. Three rules cover most codes:
 | `LexiconNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `LexiconUnresolved` | [Not there](#not-there-an-answer-check-the-name) |
 | `ListTooLong` | [About a Space](#about-a-space) |
-| `LoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `LooksSecret` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `MemoryNotFound` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `MemoryTooLong` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `MessageTooLong` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `NoConversation` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `LoginPending` | [From the other commands](#from-the-other-commands) |
+| `LooksSecret` | [From the other commands](#from-the-other-commands) |
+| `MemoryNotFound` | [From the other commands](#from-the-other-commands) |
+| `MemoryTooLong` | [From the other commands](#from-the-other-commands) |
+| `MessageTooLong` | [From the other commands](#from-the-other-commands) |
+| `NoConversation` | [From the other commands](#from-the-other-commands) |
 | `NodeTooOld` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `NoLoginPending` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `NoLoginPending` | [From the other commands](#from-the-other-commands) |
 | `NoPds` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoServer` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoSuchApp` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `NoSuchLogEntry` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `NotAGroup` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `NotALabeler` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `NotAGroup` | [From the other commands](#from-the-other-commands) |
+| `NotALabeler` | [From the other commands](#from-the-other-commands) |
 | `NotAMember` | [About a Space](#about-a-space) |
 | `NotAWriter` | [About a Space](#about-a-space) |
-| `NotMemoryFile` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `NotMemoryFile` | [From the other commands](#from-the-other-commands) |
 | `NotShared` | [About a Space](#about-a-space) |
 | `NotSignedIn` | [Needs the person](#needs-the-person) |
 | `NotSpaceOwner` | [About a Space](#about-a-space) |
 | `NotYourRepo` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `OneStatement` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent), [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `OutNotEmpty` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `OutcomeUnknown` | [A write that was sent](#a-write-that-was-sent), [From the other commands](#from-the-other-commands) |
+| `OutNotEmpty` | [From the other commands](#from-the-other-commands) |
 | `PublicNotAcknowledged` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `PublicOrSpace` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ReadOnlyQuery` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordExists` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `RecordNotFound` | [Not there](#not-there-an-answer-check-the-name) |
 | `RedirectRefused` | [Do not trust it](#do-not-trust-it) |
-| `ReportNotAccepted` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `ResumeMismatch` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `SchemaInvalid` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `SchemaNameStyle` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `ReportNotAccepted` | [From the other commands](#from-the-other-commands) |
+| `ResumeMismatch` | [From the other commands](#from-the-other-commands) |
+| `SchemaInvalid` | [From the other commands](#from-the-other-commands) |
+| `SchemaNameStyle` | [From the other commands](#from-the-other-commands) |
 | `ScopeMissing` | [Needs the person](#needs-the-person) |
 | `SecretRefused` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `ServerUnreachable` | [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `SignInDenied` | [Needs the person](#needs-the-person) |
 | `SignInExpired` | [Needs the person](#needs-the-person) |
 | `SignInTimedOut` | [Needs the person](#needs-the-person) |
-| `SkillExists` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `SkillsNotFound` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `SkillExists` | [From the other commands](#from-the-other-commands) |
+| `SkillsNotFound` | [From the other commands](#from-the-other-commands) |
 | `SpaceDataUnverified` | [About a Space](#about-a-space) |
 | `SpaceDeleted` | [About a Space](#about-a-space) |
 | `SpaceExists` | [About a Space](#about-a-space) |
 | `SpaceIsOpen` | [Needs the person](#needs-the-person) |
 | `SpaceNotFound` | [About a Space](#about-a-space) |
-| `SpaceRepoGap` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `SpaceRepoGap` | [From the other commands](#from-the-other-commands) |
 | `SpaceUnreachable` | [About a Space](#about-a-space) |
 | `SpaceVisibilityUnknown` | [Needs the person](#needs-the-person), [Could not find out](#could-not-find-out-not-an-answer-try-again-later) |
 | `SqlError` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
-| `StreamError` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `StreamFailed` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
-| `StreamRefused` | [Any other code was not made by this tool](#any-other-code-was-not-made-by-this-tool) |
+| `StreamError` | [From the other commands](#from-the-other-commands) |
+| `StreamFailed` | [From the other commands](#from-the-other-commands) |
+| `StreamRefused` | [From the other commands](#from-the-other-commands) |
 | `TimestampOff` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UndoExpired` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -364,7 +365,11 @@ of its records). Otherwise Http<status> when the server sent no name.
 A code such as EACCES is the operating system's. A code such as
 TypeError is a fault in this tool: stop, and report it with the command
 that caused it.
-From the other commands
+```
+
+## From the other commands
+
+```text
   MessageTooLong         "dm send": a direct message is at most 1000 characters
                          (10000 bytes). Shorten it, and show the person the new
                          text.

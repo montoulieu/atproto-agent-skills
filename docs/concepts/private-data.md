@@ -2,7 +2,7 @@
 
 # Private data (Spaces)
 
-What a Space is, who can read it, how members share one, and what "private" does and does not promise. Spaces follow the atproto Spaces proposal (0016) and are in beta on atproto since 2026-12-01. The Space commands target `@atproto/space` 0.1.1 and PDS 0.7.1, and Space operations have been tested on local servers.
+What a Space is, who can read it, how members share one, and what "private" does and does not promise. Spaces follow the atproto Spaces proposal (0016) and are in beta on atproto; see [Coverage](../development/coverage.md) for current server verification status.
 
 ## What a Space is
 

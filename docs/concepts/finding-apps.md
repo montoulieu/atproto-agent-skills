@@ -74,7 +74,7 @@ Prefer a record type that:
 - **means the same thing** as what the person asked for. Read the schema (`atagent lex`) and two real records. Close is not the same.
 - **has the right audience.** A type under `records` is public. One with `space` set is private ([Private data (Spaces)](private-data.md)). "Let my friends see it" and "anyone can read it" are different things.
 
-If nothing fits, say so plainly. A new record type is a real decision for the person, not a default, and `atagent` cannot publish one.
+If nothing fits, say so plainly. Creating a new record type is a real decision for the person, not a default: it requires a domain they control and a published Lexicon ([Writing a schema](schema-authoring.md)).
 
 ## Ids from an app's catalogue
 

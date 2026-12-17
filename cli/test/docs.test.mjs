@@ -53,6 +53,14 @@ test('the generated reference pages match the help (if not: cd cli && npm run do
   }
 })
 
+test('generated errors.md puts module command errors in their own section without duplicate groups', async () => {
+  const { 'docs/reference/errors.md': text } = await buildDocs()
+  assert.match(text, /^## From the other commands$/m)
+  assert.match(text, /\| `LooksSecret` \| \[From the other commands\]\(#from-the-other-commands\) \|/)
+  assert.doesNotMatch(text, /\| `LooksSecret` \| \[Any other code/)
+  assert.match(text, /\| `MessageTooLong` \| \[From the other commands\]\(#from-the-other-commands\) \|/)
+})
+
 test('every relative link in README.md, AGENTS.md and docs/ leads to a file, and every anchor to a heading', () => {
   const broken = []
   for (const page of PAGES) {

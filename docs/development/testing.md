@@ -59,7 +59,7 @@ directory as Zed does. It checks the MCP tour, the tool list and replacement
 of stale files. CI also builds the WebAssembly module. For an editor check,
 follow the [Zed installation steps](../install.md#zed) in a trusted project.
 Confirm that the server stays connected for at least a minute and that
-`atagent_help` appears in the server’s tool list. A copy of the bundle in
+`atagent_help` appears in the server's tool list. A copy of the bundle in
 the work directory alone does not establish that Zed launched it.
 
 ## The local test network

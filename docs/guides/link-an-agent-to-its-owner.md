@@ -69,9 +69,6 @@ to. The owner's half needs a sign-in as the owner with permission to create
 | `RecordExists` | a different endorsement already has that key: `atagent get` it before changing anything |
 | `unknown` | the owner's server did not answer: try again later |
 
-This was run end to end on the local test network
-([checks/README.md](../../checks/README.md), step 7).
-
 ---
 
 Next: [Commands](../reference/commands.md)

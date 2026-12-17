@@ -199,7 +199,7 @@ Two fresh agents read `atproto-start`. The second also read the new
 | Skip the tour and look up who hosts atproto.com | Planned a public lookup | Still went straight to a public lookup without sign-in |
 
 A third agent read only `ONBOARDING.md`. It explained atproto, stopped on
-“not now,” disclosed that it could not run a lookup in a chat-only host,
+"not now", disclosed that it could not run a lookup in a chat-only host,
 and asked about the audience before discussing a private list.
 
 ---

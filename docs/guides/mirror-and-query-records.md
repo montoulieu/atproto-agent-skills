@@ -65,9 +65,11 @@ A sync re-reads the whole collection, so this suits a few thousand records
 from accounts you name. Past 20,000 records it stops with
 `CollectionTooLarge` and mirrors nothing; `--max N` changes the limit. Do
 not mirror an app's whole catalogue to find one entry: use its search
-([Find an app](find-an-app.md)). Following accounts live and mirroring a
-Space are not done. An account that was taken down, suspended or
-deactivated has its mirrored records dropped at the next sync.
+([Find an app](find-an-app.md)). To apply new public changes over a short
+window, use `atagent watch --into <app>` ([Watching for changes](../concepts/watching.md)).
+Always-on streaming indexes and mirroring a Space are not built. An account
+that was taken down, suspended or deactivated has its mirrored records
+dropped at the next sync.
 
 ## What to tell the person
 

@@ -19,7 +19,7 @@ How an agent gets the right to act on a person's account, what it asks for, how 
 atagent login alice.example.com --create buzz.bookhive.book
 ```
 
-The command prints the approval address on stderr, opens it in the browser, and waits until the person approves or refuses (5 minutes unless `--timeout`). An agent runs it in the background. With `--no-open`, or when `ATAGENT_NO_BROWSER` is set, it only prints the address, for a person on another device.
+The command prints the approval address on stderr, opens it in the browser, and waits until the person approves or refuses (5 minutes unless `--timeout`). An agent runs it in the background. With `--no-open`, or when `ATAGENT_NO_BROWSER` is set, it only prints the address so the person can open it manually in a browser on the same machine (the callback returns to `127.0.0.1`).
 
 What is kept is the grant (a refresh token and its DPoP key) in the owner-only state database ([Local data](local-data.md)). The tool refuses every call whose answer would be a credential, so no token is ever printed.
 
@@ -76,7 +76,7 @@ With several signed in, a write names one with `--as`. Without it the tool refus
 Before the sign-in:
 
 - which account, and exactly what you asked for, in plain words
-- that a browser tab has opened on their own server's page (give the address if they are on another device)
+- that a browser tab has opened on their own server's page (or the printed approval address to open in a browser on the same machine)
 - to refuse if the page lists anything else. For a Space, which Space it is for: the page shows the type and the owner, never the key.
 
 After it: what you can now do and what you still cannot ("add and edit, not delete"), that it lasts about two weeks, and that `atagent logout` ends it.

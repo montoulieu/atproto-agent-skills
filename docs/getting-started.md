@@ -122,8 +122,9 @@ On stderr you see `Ask the person to approve the sign-in in their browser:`,
 the approval address, and `Waiting for approval...`. A browser tab opens on
 that address and lists what is asked for. Approve, and the command prints the
 account and the permission (scope) it was granted. It waits 5 minutes unless
-you pass `--timeout`. To approve on another device, add `--no-open` and open
-the printed address there.
+you pass `--timeout`. If you prefer to open the browser yourself, add
+`--no-open` and paste the printed address into a browser on the same machine
+(the OAuth callback returns to `127.0.0.1`).
 
 ```bash
 atagent status

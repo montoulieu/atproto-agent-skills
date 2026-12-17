@@ -9,7 +9,7 @@ import { loadCommands, generalSection, errorsSection } from '../src/commands.mjs
 const modules = await loadCommands()
 const moduleCommands = Object.fromEntries(modules.map((c) => [c.name, c.help]))
 const moduleTopics = Object.assign({}, ...modules.map((c) => c.topics ?? {}))
-const errorsPage = [TOPICS.errors, errorsSection(modules)].filter(Boolean).join('\n')
+const errorsPage = [TOPICS.errors, errorsSection(modules)].filter(Boolean).join('\n\n')
 const generalPage = [GENERAL('0.0.0'), generalSection(modules)].filter(Boolean).join('\n')
 const pages = { general: generalPage, ...COMMANDS, ...TOPICS, ...moduleCommands, ...moduleTopics, errors: errorsPage }
 
