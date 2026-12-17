@@ -17,6 +17,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "check:manifests": "node check-manifests.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
@@ -27,6 +28,8 @@
     "@atproto/space": "0.1.1"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "esbuild": "0.28.2"
   }
 }

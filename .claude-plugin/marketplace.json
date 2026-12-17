@@ -7,9 +7,9 @@
   "plugins": [
     {
       "name": "atproto-agent-skills",
-      "description": "Identity, sign-in, reading and writing records, private data in Spaces, finding the apps that already exist, and a local database per app, built on the atagent command-line tool.",
+      "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more.",
       "source": "./",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "development"
     }
   ]

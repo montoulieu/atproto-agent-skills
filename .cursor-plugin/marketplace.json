@@ -1,0 +1,16 @@
+{
+  "name": "atproto-agent-skills",
+  "owner": {
+    "name": "atproto-agent-skills"
+  },
+  "metadata": {
+    "description": "Skills for an agent that lives on atproto and can build apps there."
+  },
+  "plugins": [
+    {
+      "name": "atproto-agent-skills",
+      "source": "./",
+      "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more."
+    }
+  ]
+}
