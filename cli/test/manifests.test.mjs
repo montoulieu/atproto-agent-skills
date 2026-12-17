@@ -21,8 +21,11 @@ const PLUGINS = {
   '.cursor-plugin/plugin.json': '${CURSOR_PLUGIN_ROOT}',
   'gemini-extension.json': '${extensionPath}',
 }
+// mcp_config.json is Antigravity's own: it reads mcp.json only while its
+// Agent Plugins flag (enable-agent-plugins-spec) is on.
 const SERVERS = {
   'mcp.json': '${PLUGIN_ROOT}',
+  'mcp_config.json': '${PLUGIN_ROOT}',
   '.mcp.json': '${CLAUDE_PLUGIN_ROOT}',
   '.cursor-plugin/plugin.json': '${CURSOR_PLUGIN_ROOT}',
   'gemini-extension.json': '${extensionPath}',

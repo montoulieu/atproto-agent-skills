@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "atagent": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/cli/dist/atagent.mjs",
+        "mcp"
+      ]
+    }
+  }
+}
