@@ -135383,7 +135383,7 @@ var init_main = __esm({
     init_spaces();
     init_blobfetch();
     init_car();
-    VERSION = "0.1.0";
+    VERSION = "0.2.0";
     WRITE_BUDGET = 100;
     WRITE_WINDOW_MS = 10 * 6e4;
     SERVER_HINTS = {

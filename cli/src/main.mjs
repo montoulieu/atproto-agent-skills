@@ -28,7 +28,7 @@ import * as spaces from './spaces.mjs'
 import { fetchBlob, sha256Of } from './blobfetch.mjs'
 import { sha256 } from './car.mjs'
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.2.0'
 
 
 const WRITE_BUDGET = 100
