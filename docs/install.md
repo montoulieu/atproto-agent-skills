@@ -3,7 +3,7 @@
 # Install for your agent host
 
 Requires **Node 24 or newer** where your agent host runs its tools. The plugin
-packages the bundled `atagent` CLI, its local MCP server, and all 22
+packages the bundled `atagent` CLI, its local MCP server, and all 23
 [skills](reference/skills.md). Pick one installation method below so your host
 does not register duplicate tools.
 
@@ -29,7 +29,7 @@ node cli/dist/atagent.mjs --version
 node cli/dist/atagent.mjs skills list
 ```
 
-Expect `0.2.2` and 22 skills. Use Git with symlinks enabled for checkout
+Expect `0.2.2` and 23 skills. Use Git with symlinks enabled for checkout
 discovery. ZIP downloads and some Windows checkouts store the link as
 text. The plugin and CLI still use `skills/` directly. Leave out local
 test state and development dependencies when copying into a plugin cache.
@@ -138,7 +138,7 @@ into your user settings, replacing the path and preserving existing servers.
 
 **Optional skills**
 
-For all 22 [Zed Agent skills](https://zed.dev/docs/ai/skills), run the
+For all 23 [Zed Agent skills](https://zed.dev/docs/ai/skills), run the
 [skills install command](#skills-only) below. Use `~/.agents/skills`
 for all projects or another project's `.agents/skills` directory for
 just that project. The extension leaves these directories alone. The MCP server
@@ -175,6 +175,46 @@ The command links the skills by default and refuses conflicting names. Preserve 
 existing skills. Keep the checkout and add its `bin` directory to PATH so
 the links and commands keep working. Use `--copy` for independent copies
 of the skill documents. The CLI still needs to be available separately.
+
+## Upgrade
+
+The CLI and the skills are one repository, so there is one thing to
+update. Which command does it depends on how the copy got there.
+
+**A checkout** (run by path, linked skills, or a plugin installed from a
+local folder). From anywhere:
+
+```bash
+node /absolute/path/to/atproto-agent-skills/cli/dist/atagent.mjs update
+```
+
+It fetches and moves the checkout forward, and does nothing else: a
+checkout with changed files, commits of its own or a pinned tag is left
+alone, with the reason. Add `--dry-run` to see what would come first. The
+bundle is committed, so there is no build step. Skills linked with
+`skills install` follow the checkout. Copies made with `--copy` do not:
+the result lists them under `skills`, and you replace them yourself.
+
+**A plugin your host fetched.** The host owns that copy and `atagent
+update` refuses it (`NotACheckout`). Use the host's command:
+
+| Host | Update |
+| --- | --- |
+| Claude Code | `claude plugin marketplace update`, then `claude plugin update atproto-agent-skills@atproto-agent-skills` |
+| Codex | `codex plugin marketplace upgrade` |
+| OpenCode | `opencode plugin update`; a pinned tag such as `#v0.2.2` needs the new tag |
+| Gemini CLI | `gemini extensions update atproto-agent-skills` |
+| Zed | update the checkout, then rebuild the dev extension |
+
+A host that installed from a local folder reads that folder: update the
+checkout first, then run the host's command.
+
+Afterwards start a new session, since an agent reads its skills when a
+session starts, and restart any MCP server that runs this copy. Check with
+`atagent --version` and `atagent skills list`. Your sign-ins, the write
+log and local databases are kept in the state folder, not in the checkout,
+and are not touched. These commands come from each host's own help; an
+end-to-end upgrade was only run for a checkout.
 
 ## Verify
 

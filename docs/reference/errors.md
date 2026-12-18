@@ -97,6 +97,7 @@ question to put to the person. Three rules cover most codes:
 | `NoServer` | [Not there](#not-there-an-answer-check-the-name) |
 | `NoSuchApp` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `NoSuchLogEntry` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `NotACheckout` | [From the other commands](#from-the-other-commands) |
 | `NotAGroup` | [From the other commands](#from-the-other-commands) |
 | `NotALabeler` | [From the other commands](#from-the-other-commands) |
 | `NotAMember` | [About a Space](#about-a-space) |
@@ -144,6 +145,8 @@ question to put to the person. Three rules cover most codes:
 | `TimestampOff` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UndoExpired` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UnsupportedDid` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
+| `UpdateBlocked` | [From the other commands](#from-the-other-commands) |
+| `UpdateFailed` | [From the other commands](#from-the-other-commands) |
 | `Usage` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseGuardedWrite` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
 | `UseSchemaPublish` | [Nothing was sent](#nothing-was-sent-fix-what-you-gave-and-run-it-again) |
@@ -455,6 +458,18 @@ that caused it.
                          is there, or choose another --to.
   SkillsNotFound         this copy of atagent has no skills/ folder beside it.
                          Run it from a full copy of the repo.
+  NotACheckout           this copy of atagent is not a git checkout, so "atagent
+                         update" cannot update it. Whatever installed it does:
+                         "atagent help update" has the command for each agent
+                         host.
+  UpdateBlocked          the checkout has changed files, commits of its own, or
+                         is pinned to a tag, so "atagent update" left it alone.
+                         Those are someone's choices: ask the person, and follow
+                         the hint.
+  UpdateFailed           git could not fetch the new version or move the
+                         checkout forward. Nothing was changed. Check the
+                         network and that git can reach the repository, then run
+                         it again.
   CursorTooOld           the stream no longer keeps events from that cursor
                          (about 36 hours are kept). Start from now, or from a
                          time it still has (--since 24h).

@@ -36,6 +36,8 @@ Every command, with the help page the tool prints for it. The tool's own `atagen
 
 **Skills**: [skills](#skills)
 
+**Keep it current**: [update](#update)
+
 **More help pages**: [errors](errors.md), [limits](limits.md)
 
 ## Overview
@@ -143,6 +145,10 @@ Your own record types (schemas)
 Skills
   atagent skills list|path|install       the skills for this tool; install adds
                                          them to an agent without plugins
+
+Keep it current
+  atagent update [--dry-run]             bring this copy of the tool and its
+                                         skills up to date
 ```
 
 ## whois
@@ -1888,6 +1894,58 @@ Where agents look for skills (start a new session after installing):
   .agents/skills or .claude/skills inside a project, for that project only
 
 Errors: SkillExists, SkillsNotFound (see "atagent help errors").
+```
+
+## update
+
+`atagent help update`
+
+```text
+atagent update [--dry-run]
+
+Brings this copy of the tool and its skills up to date. They come as one git
+repository, so there is one thing to update. In a checkout it fetches from
+where the checkout came from and moves forward to it, as "git pull
+--ff-only" would. It takes whatever that remote serves.
+
+  updated    true when it moved forward. "from" and "to" give the version
+             and commit on each side, "commits" how many came in.
+  upToDate   true when there was nothing new.
+  skills     folders where skills from "atagent skills install" no longer
+             follow this copy (see below). Left out when all is well.
+
+--dry-run fetches and says what would come, and changes no file.
+
+It only ever moves forward. It leaves the checkout alone (UpdateBlocked)
+when it has changed files or commits of its own, or is pinned to a tag:
+those are someone's choices. It never stashes, merges or resets.
+
+After an update the run that did it is still the old version. Start a new
+session so the agent reads the new skills, and restart an MCP server that
+runs this copy. "atagent --version" then shows the new version.
+
+Skills installed elsewhere. Links made by "atagent skills install" follow
+this copy, so they are current as soon as it is. Two cases do not follow,
+and are reported for ~/.agents/skills and ~/.claude/skills, never changed:
+  differs      a folder of the same name with other text: an older copy
+               made with --copy, or someone else's skill of that name. Ask
+               the person before removing it; then install again.
+  brokenLinks  a link to a copy of the tool that has moved or is gone.
+
+A copy that is not a checkout (NotACheckout) was put there by an agent
+host's plugin system, and the host updates it:
+  Claude Code   claude plugin marketplace update, then
+                claude plugin update atproto-agent-skills@atproto-agent-skills
+  Codex         codex plugin marketplace upgrade
+  OpenCode      opencode plugin update
+  Gemini CLI    gemini extensions update atproto-agent-skills
+  Zed           update the checkout, then rebuild the dev extension
+A host that installed from a folder on this machine reads that folder:
+update the checkout there first, with this command.
+
+Not offered over MCP: it replaces the files the server is running from.
+
+Errors: NotACheckout, UpdateBlocked, UpdateFailed (see "atagent help errors").
 ```
 
 ---
