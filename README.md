@@ -1,6 +1,6 @@
 # atproto-agent-skills
 
-A command-line tool, local MCP server, and 22 agent skills for working on AT Protocol (Bluesky and other apps built on the same open network).
+A command-line tool, local MCP server, and 23 agent skills for working on AT Protocol (Bluesky and other apps built on the same open network).
 
 **atagent 0.2.2** handles the protocol and safety work so an agent does not have to improvise: browser OAuth with narrow permissions, schema validation before every write, explicit `--public` vs. private Space separation, a local write log with `undo`, and per-app SQLite mirrors. The skills teach agents when to reach for each command and which decisions belong to the person.
 
@@ -10,7 +10,7 @@ Install this repository as a plugin for your agent host, or point an agent strai
 
 ### Install in your agent host
 
-Requires **Node 24** or newer. In a trusted checkout of `main`, agents that follow `.agents/skills` (Codex, Gemini CLI, OpenCode) automatically discover all 22 skills with no extra install. For use across other projects, install once for your host (or see [Install for your agent host](docs/install.md) for Cursor, VS Code, Copilot CLI, and skills-only setup).
+Requires **Node 24** or newer. In a trusted checkout of `main`, agents that follow `.agents/skills` (Codex, Gemini CLI, OpenCode) automatically discover all 23 skills with no extra install. For use across other projects, install once for your host (or see [Install for your agent host](docs/install.md) for Cursor, VS Code, Copilot CLI, and skills-only setup).
 
 The commands that use `"$PWD"` install from a local copy, so clone the repository and run them from its root:
 
@@ -90,6 +90,7 @@ More: [For agents](docs/for-agents.md) and [What the tool guarantees](docs/safet
 | [atproto-portability](skills/atproto-portability/SKILL.md) | Backing up a public repository or an accessible Space to local files |
 | [atproto-app-design](skills/atproto-app-design/SKILL.md) | Planning an atproto app: choosing record types, audience, and where data lives |
 | [atproto-lexicon-authoring](skills/atproto-lexicon-authoring/SKILL.md) | Creating, checking, diffing, and publishing Lexicon schemas |
+| [atproto-app-client](skills/atproto-app-client/SKILL.md) | Building the client: where sign-in lives, and showing other people's records safely |
 | [atproto-app-server](skills/atproto-app-server/SKILL.md) | Implementing an OAuth backend, route authorization, and safe PDS writes |
 | [atproto-app-index](skills/atproto-app-index/SKILL.md) | Building a durable index, handling missed stream events, and reconciling deletes |
 | [atproto-app-testing](skills/atproto-app-testing/SKILL.md) | Testing retries, concurrency, and cross-server privacy |

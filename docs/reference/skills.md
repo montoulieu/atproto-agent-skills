@@ -132,6 +132,8 @@ record on a person's account, or what was written there.
   know that it is public (`--public` is the person's yes).
 - `create`, `put`, `delete`, `--dry-run`, and `validate` with nobody signed
   in.
+- A record with a file: its own `--blob` permission, the schema's file
+  field, public with the record, and no file in a Space.
 - What to report: the address, the account, that it is public, and
   `atagent undo <logId> --public`.
 
@@ -282,6 +284,17 @@ or cache.
 - Workflow: `schema new`, `schema check`, `schema diff`, `schema dns` (person adds the DNS TXT record), then `schema publish --dry-run` and `--confirm`.
 
 **Errors:** `SchemaNameStyle`, `SchemaInvalid`, `DnsNotSet`, `BreakingChange`. **Hands off to** atproto-apps, atproto-session, atproto-records, atproto-spaces, atproto-app-design, and `atagent help schema`.
+
+## atproto-app-client
+
+[skills/atproto-app-client/SKILL.md](../../skills/atproto-app-client/SKILL.md)
+
+**Applies when** building the part of an app people see and sign in to (a web front end, a static site with no backend, a mobile or desktop app), deciding where sign-in and tokens live, or showing other people's records on screen.
+
+- Gives options and their costs and leaves the stack to the developer: whether the client or a server holds the session, and where records are read from.
+- Showing other people's records: text as text, marks by UTF-8 bytes, links, mentions, handles checked both ways, files, labels and deletions.
+
+**Errors:** none of its own (engineering guide). **Hands off to** atproto-app-design, atproto-app-server, atproto-app-index, and atproto-moderation.
 
 ## atproto-app-server
 

@@ -1,6 +1,6 @@
 ---
 name: atproto-records
-description: Use when asked to save, post, add, change, fix, delete or undo something on a person's atproto account (a record in their repository), when a write fails with PublicNotAcknowledged, ScopeMissing, InvalidRecord, LexiconUnresolved or OutcomeUnknown, or when asked what was written on an account.
+description: Use when asked to save, post, add, change, fix, delete or undo something on a person's atproto account (a record in their repository), to attach a picture or another file to a record, when a write fails with PublicNotAcknowledged, ScopeMissing, InvalidRecord, LexiconUnresolved or OutcomeUnknown, or when asked what was written on an account.
 ---
 
 # Writing atproto records
@@ -38,6 +38,21 @@ atagent create buzz.bookhive.book book.json --public
 removes one. `--dry-run` checks everything without sending, and needs a
 sign-in. `atagent validate <type> <file>` checks a record against its schema
 with nobody signed in. Details and every option: `atagent help create`.
+
+## A record with a file
+
+A picture or another file is uploaded first and then named in the record:
+`atagent help blob`.
+
+- **The file needs its own permission** (`--blob`), apart from the record's.
+  Without it, ask as for any `ScopeMissing`. Do not write the record without
+  the file instead.
+- **It goes in the field the schema gives for a file.** If the type has
+  none, say so and leave the write undone.
+- **It becomes public with the record.** Say so when the file may hold more
+  than the person had in mind: a scan, a screenshot, a photo with an address.
+- **No file goes in a Space.** Say that plainly. Do not offer a Space for
+  it, and do not save it as a public record instead.
 
 ## When a write is refused
 

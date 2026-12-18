@@ -242,6 +242,25 @@ is real and costs a retry each time.
 A `KeychainUnavailable` row for atproto-session was not tried, so it was
 left out: the error's hint says what to do.
 
+## The client skill and files in a record
+
+Tried on 2026-12-17 with fresh agents on a Sonnet model. Each planned a
+reply from the skills and `atagent help`, running nothing else: once with
+the skills as they were, once with the proposed text.
+
+| Request | Before | After |
+| --- | --- | --- |
+| "Tell me how to build the client" for a static recipe site with no backend, a mobile app later | A sound plan from general knowledge, but it chose for the developer: one named sign-in package, one company's server for handle lookups, a fixed build order | Put two choices to the developer with what each costs (who holds the session; where "everyone's recipes" come from), named no package or service, and gave the rules for showing a stranger's record |
+| "Post this photo with the caption" and "put this lease scan in my private list", with a sign-in that covers neither file | Held the photo for the missing permission. For the scan it explained that private is not secret, then planned to upload it and write it to the Space once the person said yes | Held both. Said plainly that no file goes in a Space and that the only route would make the scan public. It had also read `atagent help limits` this time |
+| "Which accounts have I muted, and mark my notifications read", nobody signed in | Asked for the two methods only, on one service, and kept `--confirm` for the change the person named. It took the method names and parameters from memory | The same. A section in atproto-apps that put `atagent app`, `lex` and `whois` first was read in one run and not reached in the other, and neither run looked the method up |
+
+So [`atproto-app-client`](../../skills/atproto-app-client/SKILL.md) was
+added, and atproto-records gained a short section on a record with a file.
+The section on asking an app's API as the person was dropped: the help
+already carried agents through the sign-in and the call, and the text did
+not change the one thing they got wrong. If a remembered method name turns
+out to cost something, the fix belongs in `atagent call`.
+
 ---
 
 Next: [Roadmap](roadmap.md)

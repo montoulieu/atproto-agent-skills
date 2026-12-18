@@ -89,7 +89,7 @@ before first use of a command.
 | Keep something private or share it with named people; save anything sensitive | atproto-spaces |
 | List, search or count many records; give an app its own store or cache | atproto-app-data |
 | Ask an app's own API as the person (a timeline, notifications, a search that needs a sign-in) | atproto-session, then `atagent help call` |
-| Attach a picture or another file to a record | atproto-records, then `atagent help blob` |
+| Attach a picture or another file to a record | atproto-records |
 | Read Bluesky profiles, feeds, threads, search and notifications | atproto-bluesky |
 | Inspect labels or report an account or record | atproto-moderation |
 | Read or send Bluesky direct messages | atproto-messaging |
@@ -99,6 +99,7 @@ before first use of a command.
 | Back up a public repository or an accessible Space | atproto-portability |
 | Plan an app, choose record types and decide where data belongs | atproto-app-design |
 | Create, check, compare and publish Lexicon schemas | atproto-lexicon-authoring |
+| Build the client: where sign-in lives, showing other people's records | atproto-app-client |
 | Implement an OAuth backend, route authorization and safe writes | atproto-app-server |
 | Build a durable index, handle missed events and reconcile deletes | atproto-app-index |
 | Test an app’s retries, concurrency and cross-server privacy | atproto-app-testing |

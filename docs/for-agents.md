@@ -104,6 +104,7 @@ Check the target after an unknown outcome. Every code is in [Errors](reference/e
 | Back up a public repository or an accessible Space | [atproto-portability](../skills/atproto-portability/SKILL.md) | `export` | [Skill reference](reference/skills.md#atproto-portability) |
 | Plan an app, choose record types and decide where data belongs | [atproto-app-design](../skills/atproto-app-design/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-design) |
 | Create, check, compare and publish Lexicon schemas | [atproto-lexicon-authoring](../skills/atproto-lexicon-authoring/SKILL.md) | `schema` | [Skill reference](reference/skills.md#atproto-lexicon-authoring) |
+| Build the client: where sign-in lives, showing other people's records | [atproto-app-client](../skills/atproto-app-client/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-client) |
 | Implement an OAuth backend, route authorization and safe writes | [atproto-app-server](../skills/atproto-app-server/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-server) |
 | Build a durable index, handle missed events and reconcile deletes | [atproto-app-index](../skills/atproto-app-index/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-index) |
 | Test an app's retries, concurrency and cross-server privacy | [atproto-app-testing](../skills/atproto-app-testing/SKILL.md) | Design guidance | [Skill reference](reference/skills.md#atproto-app-testing) |

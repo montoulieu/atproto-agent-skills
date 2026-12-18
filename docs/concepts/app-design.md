@@ -33,10 +33,11 @@ The six app-building skills guide each phase of implementation in your own codeb
 
 1. **Design** ([atproto-app-design](../../skills/atproto-app-design/SKILL.md)): settle record reuse, data placement, permissions, and identity.
 2. **Schemas** ([Writing a schema](schema-authoring.md) / [atproto-lexicon-authoring](../../skills/atproto-lexicon-authoring/SKILL.md)): author, check, diff, and publish Lexicons.
-3. **Backend** ([atproto-app-server](../../skills/atproto-app-server/SKILL.md)): OAuth login and serialized refresh, session-bound routes, idempotent writes, and optimistic concurrency.
-4. **Indexing** ([atproto-app-index](../../skills/atproto-app-index/SKILL.md)): staging backfills, consuming Jetstream or firehose streams, reconciling deletes, and handling account moves.
-5. **Testing** ([atproto-app-testing](../../skills/atproto-app-testing/SKILL.md)): exercising retries, concurrent edits, cross-server Spaces, and privacy boundaries.
-6. **Shipping** ([atproto-app-shipping](../../skills/atproto-app-shipping/SKILL.md)): rolling out compatible readers before writers, rehearsing database migrations, and preparing rollback.
+3. **Client** ([atproto-app-client](../../skills/atproto-app-client/SKILL.md)): where sign-in and tokens live, what a client can read with no server, and showing other people's records safely.
+4. **Backend** ([atproto-app-server](../../skills/atproto-app-server/SKILL.md)): OAuth login and serialized refresh, session-bound routes, idempotent writes, and optimistic concurrency.
+5. **Indexing** ([atproto-app-index](../../skills/atproto-app-index/SKILL.md)): staging backfills, consuming Jetstream or firehose streams, reconciling deletes, and handling account moves.
+6. **Testing** ([atproto-app-testing](../../skills/atproto-app-testing/SKILL.md)): exercising retries, concurrent edits, cross-server Spaces, and privacy boundaries.
+7. **Shipping** ([atproto-app-shipping](../../skills/atproto-app-shipping/SKILL.md)): rolling out compatible readers before writers, rehearsing database migrations, and preparing rollback.
 
 ---
 
