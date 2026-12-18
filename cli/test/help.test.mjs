@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GENERAL, COMMANDS, TOPICS } from '../src/help.mjs'
 import { loadCommands, generalSection, errorsSection } from '../src/commands.mjs'
@@ -15,14 +16,24 @@ const pages = { general: generalPage, ...COMMANDS, ...TOPICS, ...moduleCommands,
 
 // Every error code the source can raise, read from the source itself.
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+function sourceFiles(dir = SRC, prefix = '') {
+  const found = []
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name)
+    const rel = prefix ? `${prefix}/${name}` : name
+    if (statSync(full).isDirectory()) {
+      if (rel === 'help') continue
+      found.push(...sourceFiles(full, rel))
+    } else if (name.endsWith('.mjs') && rel !== 'help.mjs') {
+      found.push(rel)
+    }
+  }
+  return found
+}
 function raisedCodes() {
   const codes = new Set()
-  const files = [
-    ...readdirSync(SRC).filter((f) => f.endsWith('.mjs') && f !== 'help.mjs'),
-    ...readdirSync(SRC + 'commands/').filter((f) => f.endsWith('.mjs')).map((f) => 'commands/' + f),
-  ]
-  for (const file of files) {
-    for (const m of readFileSync(SRC + file, 'utf8').matchAll(/AtagentError\(\s*'([A-Za-z]+)'/g)) codes.add(m[1])
+  for (const file of sourceFiles()) {
+    for (const m of readFileSync(join(SRC, file), 'utf8').matchAll(/AtagentError\(\s*'([A-Za-z]+)'/g)) codes.add(m[1])
   }
   return [...codes].sort()
 }

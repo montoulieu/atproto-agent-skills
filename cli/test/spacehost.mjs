@@ -4,36 +4,38 @@
 // signature bound to it, and the audience. Repos are served as real archives
 // with real MACs, so the tool's verification is exercised too.
 
-import { P256Keypair, Secp256k1Keypair } from '@atproto/crypto'
-import { jsonToLex } from '@atproto/lex-json'
-import {
-  COMMIT_MAC_PROFILE,
-  RECORD_MAC_PROFILE,
-  RepoCommit,
-  createCommitMacHeaders,
-  createRecordMacHeaders,
-  createSpaceCredential,
-  decapsulate,
-  parseMacRequest,
-  serializeRecord,
-  verifyCredentialSig,
-  verifySpaceToken,
-  writeRepoStar,
-} from '@atproto/space'
 import { XrpcError } from '../src/xrpc.mjs'
+import {
+  createAccountKeys,
+  fail,
+  issueSpaceCredential,
+  json,
+  serveSpaceRecord,
+  serveSpaceRepo,
+  verifySpaceCredential,
+} from './support/spacehost-repo.mjs'
 
 const PLC = 'https://plc.test'
-const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers })
-const fail = (error, message = error, status = 400) => json({ error, message }, status)
 
-// world.accounts: did -> { pds, signing, kem }
-// world.spaces:   space address -> { policy, members: Map(did -> { read, write }), removed: Set(did), deleted }
-// world.repos:    `${space}|${did}` -> Map(`${collection}/${rkey}` -> record)
+/**
+ * Creates an in-memory multi-server Space test world with real credentials,
+ * MAC-verified repo/record HTTP endpoints (`world.net`), and signed-in PDS
+ * sessions (`world.session`).
+ *
+ * State layout:
+ * - `world.accounts`: `did -> { pds, signing, kem }`
+ * - `world.spaces`: `space address -> { policy, members: Map(did -> { read, write }), removed: Set(did), deleted }`
+ * - `world.repos`: `${space}|${did} -> Map(${collection}/${rkey} -> record)`
+ *
+ * @param {Record<string, string>} people - Map of account DID to PDS origin URL.
+ * @param {Record<string, string>} [handles={}] - Optional map of handle to DID.
+ * @returns {Promise<object>} World handle with `accounts`, `spaces`, `repos`, `delegations`, `down`, `tamper`, `requests`, `addSpace`, `put`, `session`, and `net`.
+ */
 export async function spaceWorld(people, handles = {}) {
   const world = { accounts: new Map(), spaces: new Map(), repos: new Map(), delegations: new Map(), down: new Set(), tamper: new Set(), requests: [] }
   const handleOf = (did) => Object.keys(handles).find((handle) => handles[handle] === did)
   for (const [did, pds] of Object.entries(people)) {
-    world.accounts.set(did, { pds, signing: await Secp256k1Keypair.create(), kem: await P256Keypair.create() })
+    world.accounts.set(did, { pds, ...(await createAccountKeys()) })
   }
 
   world.addSpace = (space, { policy = { $type: 'com.atproto.personalspace.policy' }, members = {} } = {}) => {
@@ -60,44 +62,6 @@ export async function spaceWorld(people, handles = {}) {
     // An account the owner's server still lists, though its own server holds nothing.
     for (const did of s.stillListed ?? []) if (!out.includes(did)) out.push(did)
     return out
-  }
-
-  async function repoState(space, did) {
-    const records = world.repos.get(`${space}|${did}`)
-    if (!records) return null
-    const serialized = []
-    for (const path of [...records.keys()].sort()) {
-      const [collection, rkey] = path.split('/')
-      serialized.push(await serializeRecord(collection, rkey, jsonToLex(records.get(path))))
-    }
-    const commit = RepoCommit.fromRecords(serialized).toCommit({ space, repo: did, rev: '3kaaaaaaaaa2a' })
-    return { serialized, commit }
-  }
-
-  // Check a request made with a Space credential the way a server does.
-  async function credentialAuth(headers, space, audience) {
-    const scheme = 'atproto-space-credential '
-    const authorization = headers.authorization ?? ''
-    if (!authorization.toLowerCase().startsWith(scheme)) return fail('AuthMissing', 'no credential', 401)
-    const jwt = authorization.slice(scheme.length)
-    try {
-      const { payload } = await verifySpaceToken('credential', jwt, {
-        sub: space,
-        getSigningKey: (iss) => world.accounts.get(iss).signing.did(),
-      })
-      await verifyCredentialSig(headers, payload.cnf.kid)
-    } catch (err) {
-      return fail('InvalidCredential', err.message, 401)
-    }
-    if (headers['atproto-space-audience'] !== audience) return fail('BadSpaceAudience', 'audience mismatch', 401)
-    return null
-  }
-
-  function mac(headers, profile, did) {
-    const request = parseMacRequest(headers['accept-signature'], profile)
-    if (!request) return null
-    let kem = world.accounts.get(did).kem
-    return { ...request, sharedSecret: decapsulate(kem, request.keyShare) }
   }
 
   const net = {
@@ -140,12 +104,12 @@ export async function spaceWorld(people, handles = {}) {
         if (!who || who.space !== body.space || !canRead(body.space, who.did)) return fail('SpaceNotFound', 'Space not found')
         const owner = ownerOf(body.space)
         if (world.accounts.get(owner).pds !== url.origin) return fail('SpaceNotFound', 'Space not found')
-        const credential = await createSpaceCredential({ iss: owner, sub: body.space, keyId: body.credentialKey, keypair: world.accounts.get(owner).signing })
+        const credential = await issueSpaceCredential(world, owner, body.space, body.credentialKey)
         return json({ credential, spaceRev: '3kaaaaaaaaa2s' })
       }
 
       if (nsid === 'com.atproto.space.listWriters') {
-        const refused = await credentialAuth(headers, q.space, ownerOf(q.space))
+        const refused = await verifySpaceCredential(world, headers, q.space, ownerOf(q.space))
         if (refused) return refused
         const s = world.spaces.get(q.space)
         const repos = writers(q.space).map((did) =>
@@ -158,37 +122,8 @@ export async function spaceWorld(people, handles = {}) {
         return json({ repos: q.cursor ? repos.slice(1) : repos })
       }
 
-      if (nsid === 'com.atproto.space.getRepo') {
-        const refused = await credentialAuth(headers, q.space, q.repo)
-        if (refused) return refused
-        const request = mac(headers, COMMIT_MAC_PROFILE, q.repo)
-        if (!request) return fail('InvalidSpaceMac', 'A MAC must be requested')
-        if (world.failRepo === q.repo) return fail('InternalServerError', 'Internal Server Error', 500)
-        const state = await repoState(q.space, q.repo)
-        if (!state) return fail('RepoNotFound', `Could not find repo for space: ${q.space}`)
-        // A lying host: it serves a record that is not in the commit it vouches for.
-        const served = world.tamper.has(q.repo)
-          ? [...state.serialized.slice(1), await serializeRecord('zz.forged.item', 'zzz', jsonToLex({ $type: 'zz.forged.item', text: 'forged' }))]
-          : state.serialized
-        const chunks = []
-        for await (const chunk of writeRepoStar(state.commit, served)) chunks.push(chunk)
-        return new Response(Buffer.concat(chunks), {
-          headers: { 'content-type': 'application/vnd.dasl.star', ...createCommitMacHeaders(state.commit, request).headers },
-        })
-      }
-
-      if (nsid === 'com.atproto.space.getRecord') {
-        const refused = await credentialAuth(headers, q.space, q.repo)
-        if (refused) return refused
-        const request = mac(headers, RECORD_MAC_PROFILE, q.repo)
-        if (!request) return fail('InvalidSpaceMac', 'A MAC must be requested')
-        const value = world.repos.get(`${q.space}|${q.repo}`)?.get(`${q.collection}/${q.rkey}`)
-        if (!value) return fail('RecordNotFound', 'Could not locate record')
-        const { cid } = await serializeRecord(q.collection, q.rkey, jsonToLex(value))
-        const uri = `${q.space}/${q.repo}/${q.collection}/${q.rkey}`
-        const shown = world.tamper.has(q.repo) ? { ...value, text: 'forged' } : value
-        return json({ uri, cid: cid.toString(), value: shown }, 200, createRecordMacHeaders(uri, cid, request).headers)
-      }
+      if (nsid === 'com.atproto.space.getRepo') return serveSpaceRepo(world, headers, q)
+      if (nsid === 'com.atproto.space.getRecord') return serveSpaceRecord(world, headers, q)
 
       return new Response('Not Found', { status: 404 })
     },

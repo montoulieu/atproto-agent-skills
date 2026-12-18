@@ -1,88 +1,25 @@
+// Tests creating records in Spaces (createRecord): public-vs-Space targeting,
+// scope grants, Lexicon validation, missing Spaces, idempotency, dry runs,
+// dropped-connection recovery, and shared-Space reachability/writer checks.
+
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { createRecord, updateRecord, deleteRecord, undoEntry } from '../src/records.mjs'
-import { XrpcError } from '../src/xrpc.mjs'
-
-const ME = 'did:plc:me'
-const OWNER = 'did:plc:owner'
-const TYPE = 'com.example.lists.list'
-const ITEM = 'com.example.lists.item'
-const MINE = `at:space/${ME}/${TYPE}/groceries`
-const THEIRS = `at:space/${OWNER}/${TYPE}/groceries`
-const fakeCid = (value) => 'cid-' + createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12)
-const grant = (space, rest) => `space:${TYPE}?authority=${space.split('/')[1]}&skey=groceries&${rest}`
-const FULL = (space) => `atproto ${grant(space, `collection=${ITEM}&action=read&action=create&action=update&action=delete`)}`
-
-// A stand-in for a signed-in account on a server that supports Spaces. Records
-// are kept per Space. Spaces owned by this account must exist before a write;
-// a Space owned by someone else accepts any write, as real servers do.
-function fakeSession({ scope = FULL(MINE), spaces = [MINE], records = {} } = {}) {
-  const db = new Map(Object.entries(records))
-  const calls = []
-  const session = {
-    did: ME,
-    handle: 'me.test',
-    scope,
-    db,
-    calls,
-    dropConnection: null,
-    async call(kind, nsid, { params, body } = {}) {
-      calls.push({ kind, nsid, params, body })
-      const input = params ?? body
-      const key = `${input.space}|${input.collection}/${input.rkey}`
-      const uri = `${input.space}/${input.repo}/${input.collection}/${input.rkey}`
-      assert.equal(input.repo, ME, 'a Space write or own read names the signed-in account as repo')
-      if (nsid === 'com.atproto.space.getRecord') {
-        const value = db.get(key)
-        if (!value) throw new XrpcError({ status: 400, error: 'RecordNotFound', nsid })
-        return { uri, cid: fakeCid(value), value }
-      }
-      const drop = session.dropConnection
-      session.dropConnection = null
-      if (drop === 'before') throw new TypeError('fetch failed')
-      if (input.space.startsWith(`at:space/${ME}/`) && !spaces.includes(input.space)) {
-        throw new XrpcError({ status: 400, error: 'SpaceNotFound', message: 'Space not found', nsid })
-      }
-      assert.equal('swapRecord' in input, false, 'Space writes have no swapRecord')
-      if (nsid === 'com.atproto.space.createRecord') {
-        if (db.has(key)) throw new XrpcError({ status: 400, error: 'RecordAlreadyExists', nsid })
-        db.set(key, input.record)
-      } else if (nsid === 'com.atproto.space.putRecord') {
-        db.set(key, input.record)
-      } else if (nsid === 'com.atproto.space.deleteRecord') {
-        db.delete(key)
-      } else {
-        throw new Error(`unexpected call ${nsid}`)
-      }
-      if (drop === 'after') throw new TypeError('fetch failed')
-      if (nsid === 'com.atproto.space.deleteRecord') return {}
-      return { uri, cid: fakeCid(input.record), validationStatus: 'unknown' }
-    },
-  }
-  return session
-}
-
-function deps(session, extra = {}) {
-  const journal = []
-  return {
-    session,
-    journal,
-    now: () => new Date('2026-12-17T10:01:00.000Z'),
-    validate: async () => ({ valid: true, resolved: [ITEM] }),
-    // Tests that are not about who can read write into a Space known to be closed.
-    spaceAccess: async () => ({ open: false }),
-    log: async (entry) => {
-      journal.push(entry)
-      return { id: `j${journal.length}`, ...entry }
-    },
-    ...extra,
-  }
-}
-
-const item = (text = 'oat milk') => ({ $type: ITEM, text, createdAt: '2026-12-17T10:00:00.000Z' })
-const writes = (session) => session.calls.filter((c) => c.kind === 'procedure')
-const key = (space, rkey) => `${space}|${ITEM}/${rkey}`
+import { createRecord } from '../src/records.mjs'
+import {
+  ME,
+  OWNER,
+  TYPE,
+  ITEM,
+  MINE,
+  THEIRS,
+  grant,
+  FULL,
+  fakeSession,
+  deps,
+  item,
+  writes,
+  key,
+} from './support/spacerecords-fixture.mjs'
 
 test('createRecord in a Space needs no public acknowledgement and says where it went', async () => {
   const session = fakeSession()
@@ -232,183 +169,4 @@ test('a write in the account’s own Space does not ask whether others see it', 
   const result = await createRecord({ collection: ITEM, record: item(), space: MINE }, deps(session, { openSpace: async () => (opened++, null) }))
   assert.equal(opened, 0)
   assert.equal('seenByOthers' in result, false)
-})
-
-test('updateRecord in a Space keeps the previous version in the log', async () => {
-  const session = fakeSession({ records: { [key(MINE, 'k1')]: item('coffee') } })
-  const d = deps(session)
-  const uri = `${MINE}/${ME}/${ITEM}/k1`
-  const result = await updateRecord({ uri, record: item('coffee beans') }, d)
-  assert.equal(result.verified, true)
-  assert.equal(result.space, MINE)
-  assert.equal(writes(session)[0].nsid, 'com.atproto.space.putRecord')
-  assert.deepEqual(d.journal[0].prev, { cid: fakeCid(item('coffee')), value: item('coffee') })
-  assert.equal(session.db.get(key(MINE, 'k1')).text, 'coffee beans')
-})
-
-test('updateRecord in a Space refuses a record that does not exist', async () => {
-  await assert.rejects(updateRecord({ uri: `${MINE}/${ME}/${ITEM}/nope`, record: item() }, deps(fakeSession())), { code: 'RecordNotFound' })
-})
-
-test("updateRecord refuses another member's record in a Space", async () => {
-  const session = fakeSession()
-  await assert.rejects(updateRecord({ uri: `${MINE}/${OWNER}/${ITEM}/k1`, record: item() }, deps(session)), (err) => {
-    assert.equal(err.code, 'NotYourRepo')
-    assert.match(err.message, /Each member can change only their own records/)
-    return true
-  })
-  assert.equal(session.calls.length, 0)
-})
-
-test('deleteRecord in a Space removes the record, confirms it is gone and keeps its value in the log', async () => {
-  const session = fakeSession({ records: { [key(MINE, 'k1')]: item() } })
-  const d = deps(session)
-  const result = await deleteRecord({ uri: `${MINE}/${ME}/${ITEM}/k1` }, d)
-  assert.equal(result.deleted, true)
-  assert.equal(result.verified, true)
-  assert.equal(session.db.has(key(MINE, 'k1')), false)
-  assert.deepEqual(d.journal[0].prev.value, item())
-})
-
-test('deleteRecord in a Space needs the delete permission', async () => {
-  const session = fakeSession({ scope: `atproto ${grant(MINE, `collection=${ITEM}&action=read_self&action=create`)}`, records: { [key(MINE, 'k1')]: item() } })
-  await assert.rejects(deleteRecord({ uri: `${MINE}/${ME}/${ITEM}/k1` }, deps(session)), { code: 'ScopeMissing' })
-})
-
-test('undoEntry reverses a create, an update and a delete in a Space', async () => {
-  const session = fakeSession()
-  const d = deps(session)
-  const made = await createRecord({ collection: ITEM, rkey: 'k1', record: item('coffee'), space: MINE }, d)
-  await updateRecord({ uri: made.uri, record: item('coffee beans') }, d)
-  const undone = await undoEntry({ entry: { id: 'j2', ...d.journal[1] } }, d)
-  assert.equal(undone.undid, 'j2')
-  assert.equal(session.db.get(key(MINE, 'k1')).text, 'coffee')
-
-  await deleteRecord({ uri: made.uri }, d)
-  await undoEntry({ entry: { id: 'j4', ...d.journal[3] } }, d)
-  assert.equal(session.db.get(key(MINE, 'k1')).text, 'coffee')
-
-  await updateRecord({ uri: made.uri, record: item('tea') }, d)
-  await undoEntry({ entry: { id: 'j1', ...d.journal[0] } }, d).then(
-    () => assert.fail('the record changed after the create, so its undo must refuse'),
-    (err) => assert.equal(err.code, 'ChangedSince'),
-  )
-})
-
-test('undoEntry of a public write still needs the public acknowledgement', async () => {
-  const session = fakeSession({ scope: `atproto repo:${ITEM}` })
-  const entry = { id: 'j9', op: 'create', as: ME, uri: `at://${ME}/${ITEM}/k1`, cid: 'cid-x', prev: null }
-  await assert.rejects(undoEntry({ entry }, deps(session)), { code: 'PublicNotAcknowledged' })
-})
-
-// --- a Space that anyone may read is not private ---
-
-const OPEN = { open: true, whoCanRead: 'Anyone: this Space is open for any account to read.' }
-
-test('a write into a Space anyone may read is refused until the person knows it is not private', async () => {
-  const session = fakeSession()
-  const d = deps(session, { spaceAccess: async () => OPEN })
-  await assert.rejects(createRecord({ collection: ITEM, record: item(), space: MINE }, d), (err) => {
-    assert.equal(err.code, 'SpaceIsOpen')
-    assert.match(err.message, /[Aa]nyone can read/)
-    assert.match(err.hint, /--public/)
-    return true
-  })
-  assert.equal(writes(session).length, 0)
-})
-
-test('with --public a record goes into an open Space, and the result says who can read it', async () => {
-  const session = fakeSession()
-  const d = deps(session, { spaceAccess: async () => OPEN })
-  const result = await createRecord({ collection: ITEM, record: item(), space: MINE, ackPublic: true }, d)
-  assert.equal(result.verified, true)
-  assert.match(result.whoCanRead, /^Anyone/)
-})
-
-test('changing a record in an open Space needs --public too; deleting one does not', async () => {
-  const session = fakeSession({ records: { [key(MINE, 'k1')]: item('old') } })
-  const d = deps(session, { spaceAccess: async () => OPEN })
-  const uri = `${MINE}/${ME}/${ITEM}/k1`
-  await assert.rejects(updateRecord({ uri, record: item('new') }, d), { code: 'SpaceIsOpen' })
-  assert.equal((await updateRecord({ uri, record: item('new'), ackPublic: true }, d)).verified, true)
-  assert.equal((await deleteRecord({ uri }, d)).deleted, true)
-})
-
-test('--public with a Space that is known to be closed is still a mistake', async () => {
-  const session = fakeSession()
-  for (const access of [{ open: false }]) {
-    const d = deps(session, { spaceAccess: async () => access })
-    await assert.rejects(createRecord({ collection: ITEM, record: item(), space: MINE, ackPublic: true }, d), (err) => {
-      assert.equal(err.code, 'PublicOrSpace')
-      assert.match(err.hint, /only .* anyone may read/)
-      return true
-    })
-  }
-  assert.equal(writes(session).length, 0)
-})
-
-test('a closed Space is written as before, with nothing said about the public', async () => {
-  const session = fakeSession()
-  const result = await createRecord({ collection: ITEM, record: item(), space: MINE }, deps(session, { spaceAccess: async () => ({ open: false }) }))
-  assert.equal(result.verified, true)
-  assert.equal(result.whoCanRead, undefined)
-})
-
-// --- a Space whose readers cannot be seen is not known to be private ---
-
-const UNSEEN = { open: 'unknown', why: 'no-read-permission' }
-const theirs = () => fakeSession({ scope: FULL(THEIRS) })
-
-test('a write into a Space whose readers cannot be seen is refused, and says how to find out', async () => {
-  const session = theirs()
-  const d = deps(session, { spaceAccess: async () => UNSEEN })
-  await assert.rejects(createRecord({ collection: ITEM, record: item(), space: THEIRS }, d), (err) => {
-    assert.equal(err.code, 'SpaceVisibilityUnknown')
-    assert.match(err.message, /cannot see who may read/)
-    assert.match(err.hint, /atagent login .* --space .* --read/)
-    assert.match(err.hint, /--public/)
-    return true
-  })
-  assert.equal(writes(session).length, 0)
-})
-
-test('with --public a record goes into such a Space, and the result says its readers are unknown', async () => {
-  const session = theirs()
-  const d = deps(session, { spaceAccess: async () => UNSEEN })
-  const result = await createRecord({ collection: ITEM, record: item(), space: THEIRS, ackPublic: true }, d)
-  assert.equal(result.verified, true)
-  assert.match(result.whoCanRead, /^Unknown/)
-})
-
-test('changing a record there is refused the same way; deleting one is not', async () => {
-  const session = fakeSession({ scope: FULL(THEIRS), records: { [key(THEIRS, 'k1')]: item('old') } })
-  const d = deps(session, { spaceAccess: async () => UNSEEN })
-  const uri = `${THEIRS}/${ME}/${ITEM}/k1`
-  await assert.rejects(updateRecord({ uri, record: item('new') }, d), { code: 'SpaceVisibilityUnknown' })
-  assert.equal((await updateRecord({ uri, record: item('new'), ackPublic: true }, d)).verified, true)
-  assert.equal((await deleteRecord({ uri }, d)).deleted, true)
-})
-
-test('each reason a Space cannot be seen into gets its own advice', async () => {
-  const session = theirs()
-  const hintFor = async (access) => {
-    let hint
-    await assert.rejects(createRecord({ collection: ITEM, record: item(), space: THEIRS }, deps(session, { spaceAccess: async () => access })), (err) => {
-      assert.equal(err.code, 'SpaceVisibilityUnknown')
-      hint = err.hint
-      return true
-    })
-    return hint
-  }
-  assert.match(await hintFor({ open: 'unknown', why: 'not-published' }), /owner/)
-  assert.doesNotMatch(await hintFor({ open: 'unknown', why: 'not-published' }), /atagent login/)
-  assert.match(await hintFor({ open: 'unknown', why: 'unreachable', detail: 'fetch failed' }), /[Tt]ry again/)
-  assert.equal(writes(session).length, 0)
-})
-
-test('with no way to ask who can read a Space, a write is refused, not assumed private', async () => {
-  const session = theirs()
-  const d = deps(session, { spaceAccess: undefined })
-  await assert.rejects(createRecord({ collection: ITEM, record: item(), space: THEIRS }, d), { code: 'SpaceVisibilityUnknown' })
-  assert.equal(writes(session).length, 0)
 })

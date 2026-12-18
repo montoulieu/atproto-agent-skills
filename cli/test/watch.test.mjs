@@ -1,90 +1,12 @@
+// Tests core Jetstream watch streaming: event formatting, collection/kind/DID
+// filters, --max/--for/--since bounds, --host selection, --into app database
+// mirroring, preflight option checks, microsecond cursors, and help text.
+
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { run } from '../src/main.mjs'
 import { micros } from '../src/jetstream.mjs'
 import { fakeNet, didDoc } from './helpers.mjs'
-
-const EAST = 'wss://jetstream.us-east.bsky.network'
-const ALICE = 'did:plc:alice'
-const POST = 'app.bsky.feed.post'
-
-// A stand-in WebSocket. Each one plays a script: whether it opens, the
-// frames it sends, and whether it then drops or stays open until closed.
-class FakeSocket extends EventTarget {
-  constructor(url, protocols, script) {
-    super()
-    Object.assign(this, { url, protocols, closed: false })
-    setTimeout(async () => {
-      if (!script.open) {
-        this.dispatchEvent(new Event('error'))
-        return this.fire('close', 1006)
-      }
-      this.dispatchEvent(new Event('open'))
-      for (const frame of script.frames ?? []) {
-        await new Promise((resolve) => setImmediate(resolve))
-        if (this.closed) return
-        this.dispatchEvent(Object.assign(new Event('message'), { data: typeof frame === 'string' ? frame : JSON.stringify(frame) }))
-      }
-      await new Promise((resolve) => setImmediate(resolve))
-      if (script.end === 'drop' && !this.closed) this.fire('close', 1006)
-    }, 0)
-  }
-  fire(type, code) {
-    this.dispatchEvent(Object.assign(new Event(type), { code }))
-  }
-  close() {
-    if (this.closed) return
-    this.closed = true
-    setImmediate(() => this.fire('close', 1000))
-  }
-}
-
-function streamNet(scripts, { http = {}, txt = {} } = {}) {
-  const net = fakeNet({ http, txt })
-  net.sockets = []
-  net.openSocket = async (url, protocols) => {
-    const socket = new FakeSocket(url, protocols, scripts.shift() ?? { open: true })
-    net.sockets.push(socket)
-    return socket
-  }
-  return net
-}
-
-const message = (payload) => ({ $type: 'message', payload })
-const commit = (seq, extra = {}) =>
-  message({
-    $type: 'network.bsky.jetstream.subscribeEvents#commit',
-    seq,
-    did: ALICE,
-    time: `2026-12-17T16:21:${String(seq % 60).padStart(2, '0')}.684608Z`,
-    rev: '3kaaaaaaaaa2a',
-    operation: 'create',
-    collection: POST,
-    rkey: `3k${seq}`,
-    record: { $type: POST, text: `post ${seq}`, createdAt: '2026-12-17T16:21:49.000Z' },
-    cid: `bafyrei${seq}`,
-    ...extra,
-  })
-
-async function home() {
-  return join(await mkdtemp(join(tmpdir(), 'atagent-watch-')), 'state')
-}
-
-async function atagent(args, { net, dir }) {
-  const out = []
-  const err = []
-  const code = await run(args, { net, env: { ATAGENT_HOME: dir ?? (await home()) }, stdout: (s) => out.push(s), stderr: (s) => err.push(s) })
-  const stdout = out.join('')
-  const stderr = err.join('')
-  const lines = args[0] === 'watch' ? stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
-  const error = stderr.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l))[0]
-  return { code, stdout, stderr, lines, error }
-}
-
-const params = (socket) => new URL(socket.url).searchParams
+import { EAST, ALICE, POST, streamNet, message, commit, home, atagent, params } from './support/watch-fixture.mjs'
 
 test('watch prints one compact line per event and stops at --max, with a note on how to go on', async () => {
   const net = streamNet([{ open: true, frames: [commit(101), commit(102), commit(103)] }])
@@ -157,88 +79,6 @@ test('--since takes a span, a date or a seq', async () => {
   assert.equal(bySeq.lines[0].seq, 500, 'the seq given is the first one printed')
   const bad = await atagent(['watch', '--since', 'yesterday-ish'], { net })
   assert.equal(bad.code, 2)
-})
-
-test('--resume saves where a run stopped, and the next run goes on from there without repeating it', async () => {
-  const dir = await home()
-  const net = streamNet([
-    { open: true, frames: [commit(10), commit(11)] },
-    // The server replays from the cursor, inclusive.
-    { open: true, frames: [commit(11), commit(12), commit(13)] },
-  ])
-  const first = await atagent(['watch', '--collection', POST, '--max', '2', '--resume', 'posts'], { net, dir })
-  assert.equal(first.code, 0, first.stderr)
-  assert.match(first.stderr, /saved as "posts": --resume posts goes on from here/)
-  const second = await atagent(['watch', '--collection', POST, '--max', '2', '--resume', 'posts'], { net, dir })
-  assert.equal(params(net.sockets[1]).get('cursor'), '11')
-  assert.deepEqual(second.lines.map((l) => l.seq), [12, 13])
-})
-
-test('a name saved by one watch is refused for another', async () => {
-  const dir = await home()
-  const net = streamNet([{ open: true, frames: [commit(1)] }])
-  await atagent(['watch', '--max', '1', '--resume', 'mine'], { net, dir })
-  const other = await atagent(['watch', 'space', 'at:space/did:plc:alice/com.example.lists.list/groceries', '--resume', 'mine'], { net, dir })
-  assert.equal(other.code, 1)
-  assert.equal(other.error.error, 'ResumeMismatch')
-})
-
-test('a dropped connection is opened again once, from the last event seen, and nothing is printed twice', async () => {
-  const net = streamNet([
-    { open: true, frames: [commit(20), commit(21)], end: 'drop' },
-    { open: true, frames: [commit(21), commit(22)] },
-  ])
-  const res = await atagent(['watch', '--max', '3'], { net })
-  assert.equal(res.code, 0, res.stderr)
-  assert.deepEqual(res.lines.map((l) => l.seq), [20, 21, 22])
-  assert.equal(params(net.sockets[1]).get('cursor'), '21')
-  assert.match(res.stderr, /connection dropped; opening it again once, from seq 21/)
-})
-
-test('a second drop ends the run, with the cursor to go on from', async () => {
-  const net = streamNet([
-    { open: true, frames: [commit(30)], end: 'drop' },
-    { open: true, frames: [commit(31)], end: 'drop' },
-  ])
-  const res = await atagent(['watch', '--max', '10'], { net })
-  assert.equal(res.code, 0, res.stderr)
-  assert.deepEqual(res.lines.map((l) => l.seq), [30, 31])
-  assert.match(res.stderr, /stopped: the connection dropped a second time; to go on from here: --since 32/)
-})
-
-test('a cursor the server no longer keeps is a clear error', async () => {
-  const net = streamNet([{ open: false }], {
-    http: {
-      'https://jetstream.us-east.bsky.network/xrpc/network.bsky.jetstream.subscribeEvents?kinds=commit&cursor=5': Response.json({ error: 'CursorTooOld', message: 'cursor 5 is below the retention floor 9000' }, { status: 400 }),
-    },
-  })
-  const res = await atagent(['watch', '--since', '5'], { net })
-  assert.equal(res.code, 1)
-  assert.equal(res.error.error, 'CursorTooOld')
-  assert.match(res.error.message, /36 hours/)
-  assert.match(res.error.hint, /--since 24h/)
-})
-
-test('a stream that will not open, for no reason the server gives, is StreamFailed', async () => {
-  const res = await atagent(['watch'], { net: streamNet([{ open: false }]) })
-  assert.equal(res.error.error, 'StreamFailed')
-})
-
-test('an error frame ends the run as an error, after the note that says how far it got', async () => {
-  const net = streamNet([{ open: true, frames: [commit(40), { $type: 'error', error: 'ConsumerTooSlow', message: 'too slow' }] }])
-  const res = await atagent(['watch', '--max', '5'], { net })
-  assert.equal(res.code, 1)
-  assert.equal(res.lines.length, 1)
-  assert.equal(res.error.error, 'StreamError')
-  assert.match(res.stderr, /note: 1 event; stopped: the server ended the stream; to go on from here: --since 41/)
-})
-
-test('an old start that the server moved up is said in a note', async () => {
-  const net = streamNet([{ open: true, frames: [message({ $type: 'network.bsky.jetstream.subscribeEvents#info', name: 'OutdatedCursor', message: 'resumed from 9000' }), commit(9000)] }])
-  const res = await atagent(['watch', '--since', '3d', '--max', '1'], { net })
-  assert.equal(res.code, 0, res.stderr)
-  assert.match(res.stderr, /keeps about 36 hours/)
-  assert.match(res.stderr, /anything before that is missed/)
 })
 
 test('--for ends a quiet run on time', async () => {
