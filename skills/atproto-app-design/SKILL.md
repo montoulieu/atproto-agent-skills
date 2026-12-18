@@ -59,11 +59,12 @@ add to it, write a sidecar record of your own type.
 Data the person would take to another app belongs to them: a record or a
 Space, not the app's local store.
 
-**3. Permissions (only when the app signs in).** Ask for the least: per
-collection and action, per Space type, per call and service. Ask when a
-feature needs it, not up front. An app with several types can publish a
-permission set (a schema named `auth...`) so people approve one readable
-bundle; `atagent app` shows other apps' sets.
+**3. Permissions (only when the app signs in).** Every OAuth scope includes
+`atproto`; ask for the least beyond it—per collection and action, per Space
+type, per call and service—when a feature needs it, not up front. An app
+with several types can publish a permission set (a schema named `auth...`)
+so people approve one readable bundle (a set can only bundle permissions
+within its own NSID group); `atagent app` shows other apps' sets.
 
 **4. Identity.** Store DIDs, show handles: handles change, DIDs do not. Handle
 this automatically—do not quiz the person on DIDs. The agent acts for one
@@ -79,7 +80,9 @@ must read. Prototype locally first; design for growth.
 **6. Reading at scale.** A few accounts on demand: `atagent ls`, `get` or
 direct PDS reads. Lists, search and joins over thousands: a local mirror. New
 records as they appear across the network: a stream (atproto-watch). A Space
-has no stream: read it again. An app's own API: `atagent help call`.
+has no public relay stream: clients re-read on demand, while server backends
+can receive write notifications (`com.atproto.space.notifyWrite`) from the
+Space authority. An app's own API: `atagent help call`.
 
 **7. Safety.** Public is forever: anyone may copy a record or a schema, and
 a delete is not a recall. Moderation services label accounts and records;

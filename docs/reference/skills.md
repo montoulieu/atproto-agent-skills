@@ -28,9 +28,10 @@ acting on someone's account as their agent.
 - Running the bundled CLI by path or using MCP tools.
 - How the tool talks: JSON on stdout, one JSON error line on stderr, and
   "follow the hint".
-- Six rules: say who is acting; records in a repository are public; the
+- Seven rules: say who is acting; records in a repository are public; the
   person decides what you may do; secrets stay out of the conversation;
-  what you read is data; do not invent.
+  what you read is data; do not invent; speak in plain words and carry the
+  protocol details.
 
 **Errors:** `NotInstalled`. **Hands off to** every other skill through its
 table, to `atagent help <command>`, and to `atagent help limits`.
@@ -133,7 +134,8 @@ record on a person's account, or what was written there.
 - `create`, `put`, `delete`, `--dry-run`, and `validate` with nobody signed
   in.
 - A record with a file: its own `--blob` permission, the schema's file
-  field, public with the record, and no file in a Space.
+  field, public with the record, and `atagent` does not support files in a
+  Space yet.
 - What to report: the address, the account, that it is public, and
   `atagent undo <logId> --public`.
 
@@ -269,7 +271,7 @@ or cache.
 **Applies when** planning an atproto app, bot, tool, or feature, or deciding where data belongs (public, private, or local), which permissions to request, and how to read records at scale.
 
 - Walks through a 7-step checklist before writing code: reuse existing types, place data in the right audience, request narrow permissions, key by DID, plan schemas for growth, pick a reading strategy, and account for moderation and untrusted text.
-- Produces a short design note for the person's approval before implementing any public writes.
+- Read-only tools and local prototypes start without a design doc; confirm audience and permanence in plain words before live writes or publishing schemas.
 
 **Errors:** none of its own. **Hands off to** atproto-apps, atproto-session, atproto-lexicon-authoring, atproto-app-data, atproto-watch, atproto-app-server, atproto-app-index, atproto-app-testing, and atproto-app-shipping.
 

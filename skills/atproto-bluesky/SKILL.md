@@ -43,19 +43,22 @@ A post is a public record: `atagent create app.bsky.feed.post <file>
 1. **Draft first.** Show the person the exact text, and for a reply or a
    quote which post it answers. Post only after their yes to that draft. A
    post cannot be unread: deleting it later does not undo who saw it.
-2. **The record.** `text` (up to 300 characters) and `createdAt` (read the
-   clock: `date -u +%Y-%m-%dT%H:%M:%SZ`). Add `langs` when you know the
-   language.
+2. **The record.** `text` (up to 300 graphemes, 3,000 UTF-8 bytes) and
+   `createdAt` (read the clock: `date -u +%Y-%m-%dT%H:%M:%SZ`). Add `langs`
+   when you know the language.
 3. **A reply** needs `reply.root` and `reply.parent`, each `{ uri, cid }`.
    The parent is the post answered; `atagent get <its at:// address>` gives
    its `cid`. If the parent is itself a reply, its `value.reply.root` is
    the root; otherwise the parent is the root too.
-4. **A quote** is `embed` `app.bsky.embed.record` with `{ uri, cid }`.
-5. **Mentions and links** are `facets`. Bluesky does not link anything by
-   itself: a URL or @handle without a facet is plain text. Positions are
-   UTF-8 bytes: byteStart is `Buffer.byteLength` of the text before it,
-   byteEnd adds the bytes of the marked words. A mention needs the DID
-   (`atagent whois <handle>`). The tool refuses a mark on the wrong words.
+4. **A quote** is `embed` `app.bsky.embed.record` with `record: { uri, cid }`
+   (or `app.bsky.embed.recordWithMedia` when quoting alongside images or
+   media).
+5. **Mentions, links and hashtags** are `facets`. Bluesky does not link
+   anything by itself: a URL or @handle without a facet is plain text.
+   Positions are UTF-8 bytes: byteStart is `Buffer.byteLength` of the text
+   before it, byteEnd adds the bytes of the marked words. A mention needs
+   the DID (`atagent whois <handle>`). The tool refuses a mark on the wrong
+   words.
 6. **Pictures**: `atagent blob upload`, then `embed` `app.bsky.embed.images`
    with `alt` text for each. Ask the person for the alt text, or draft it
    and show them.

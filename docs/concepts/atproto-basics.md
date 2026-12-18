@@ -65,7 +65,7 @@ A **record key** (rkey) is a record's name inside its collection. The type's sch
 | `nsid` | a name such as `com.example.thing` |
 | `any` | any valid key, such as another account's DID |
 
-A key is letters, digits and `. _ : ~ -`, up to 512 characters, with no spaces or slashes.
+A key is 1 to 512 ASCII characters (`A-Z`, `a-z`, `0-9`, `.`, `_`, `:`, `~`, `-`), never `.` or `..`, with no spaces or slashes.
 
 ## NSIDs and Lexicons: record types
 

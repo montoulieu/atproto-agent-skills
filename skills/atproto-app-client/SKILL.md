@@ -28,11 +28,15 @@ Either way:
 
 - The person signs in on their own server's page. The app never sees a
   password and never asks for an app password.
-- The app is named by the address of a metadata document it hosts. A mobile
-  or desktop app comes back through a link or scheme it owns.
+- The app is named by the address of a metadata document it hosts. A native
+  app (`application_type: "native"`) comes back via a link it owns or a
+  custom URI scheme using the reverse-domain of the `client_id` host with a
+  single slash (for example, `com.example.app:/callback`).
 - Ask for the permissions the first feature needs, and for more when a later
   feature needs them. Say in plain words what is asked, before the redirect.
-- The account is the DID the sign-in returns, never one the person typed.
+- Ask people for handles, not DIDs, and resolve them dynamically. Store the
+  DID the sign-in returns, never one the person typed, and support both
+  `did:plc` and `did:web` (never hardcode `bsky.social` or `did:plc`).
 - Keep tokens out of addresses, logs, analytics and error reports.
 - An ended or revoked session goes back to sign-in once, not in a loop.
 
@@ -61,10 +65,14 @@ its schema. Check each record on arrival and skip one that fails.
 | A deleted record or closed account | stop showing it |
 
 Loading a file straight from its author's server tells that server who is
-looking. Passing it through a proxy hides that and costs a service to run.
-That too is the developer's choice.
+looking. Passing it through a proxy hides that and costs a service to run;
+that too is the developer's choice. Serve proxied blobs from a separate
+origin or with a strict sandboxed CSP (`default-src 'none'`), and resize
+images or video at the AppView or CDN rather than expecting the PDS to
+transform media.
 
 Check the client against real records before trusting it:
 `atagent ls <who> <record type> --limit 3` and `atagent get <at-uri>`.
 
-See [AT Protocol OAuth](https://atproto.com/specs/oauth).
+See [AT Protocol OAuth](https://atproto.com/specs/oauth) and
+[Blobs](https://atproto.com/specs/blob).

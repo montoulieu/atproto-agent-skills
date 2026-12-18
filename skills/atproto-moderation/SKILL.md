@@ -53,7 +53,9 @@ service. It cannot be withdrawn from here.
   reason (`spam`, `violation`, `misleading`, `sexual`, `rude`, `other`),
   the words in `--text` (theirs, or your draft they approved), and the
   service (Bluesky's own unless they name another). `--dry-run` prints
-  it. Then send with `--confirm`.
+  it. Then send with `--confirm`. Appeals (`reasonAppeal`) and
+  service-specific Ozone report reasons are handled in the app rather than
+  via `atagent report`.
 - **The sign-in** needs permission to report to that service;
   `ScopeMissing` has the login to ask for.
 - `ReportNotAccepted`: the service does not take that kind of report. Tell

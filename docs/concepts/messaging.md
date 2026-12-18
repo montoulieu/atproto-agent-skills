@@ -23,7 +23,7 @@ atagent dm read alice.example.com
 
 ## Sending messages
 
-Direct messages are plain text up to 1,000 characters (10,000 bytes) and **cannot be unsent** through `atagent`:
+Direct messages are plain text up to 1,000 graphemes (10,000 UTF-8 bytes) and **cannot be unsent** through `atagent`:
 
 1. Preview who will receive it and whether delivery is allowed:
    ```bash

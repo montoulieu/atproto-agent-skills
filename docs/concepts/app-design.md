@@ -2,7 +2,7 @@
 
 # Designing an app
 
-How AT Protocol changes application architecture, what decisions to settle before writing code, and how the six app-building skills fit together.
+How AT Protocol changes application architecture, what decisions to settle before writing code, and how the seven app-building skills fit together.
 
 ## Data belongs to the account, not the app
 
@@ -29,7 +29,7 @@ Data a person would expect to carry to another app belongs in their repository o
 
 ## From design to production
 
-The six app-building skills guide each phase of implementation in your own codebase (using your project's own server, test runner, and deployment tooling):
+The seven app-building skills guide each phase of implementation in your own codebase (using your project's own server, test runner, and deployment tooling):
 
 1. **Design** ([atproto-app-design](../../skills/atproto-app-design/SKILL.md)): settle record reuse, data placement, permissions, and identity.
 2. **Schemas** ([Writing a schema](schema-authoring.md) / [atproto-lexicon-authoring](../../skills/atproto-lexicon-authoring/SKILL.md)): author, check, diff, and publish Lexicons.

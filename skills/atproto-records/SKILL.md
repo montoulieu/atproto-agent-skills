@@ -51,8 +51,9 @@ A picture or another file is uploaded first and then named in the record:
   none, say so and leave the write undone.
 - **It becomes public with the record.** Say so when the file may hold more
   than the person had in mind: a scan, a screenshot, a photo with an address.
-- **No file goes in a Space.** Say that plainly. Do not offer a Space for
-  it, and do not save it as a public record instead.
+- **`atagent` does not support files in a Space yet.** Say that plainly. Do
+  not offer a Space for a file here, and do not save it as a public record
+  instead.
 
 ## When a write is refused
 

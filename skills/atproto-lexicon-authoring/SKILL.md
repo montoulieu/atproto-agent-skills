@@ -52,6 +52,8 @@ reverse.
 - Strings in records get `maxGraphemes` and `maxLength` (10 to 20 bytes per
   grapheme), unless they have a format.
 - Accounts by DID, never handle. Another record: `com.atproto.repo.strongRef`.
+- No floating-point numbers in records (AT Protocol forbids them); use integers
+  (such as scaled ints) or decimal strings.
 - Later, add optional fields freely. Never remove, rename, retype, or change
   a limit. A new shape gets a new name (`bookV2`): `atagent schema diff`.
 

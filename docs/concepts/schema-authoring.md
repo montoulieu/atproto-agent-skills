@@ -22,11 +22,12 @@ Every Lexicon has an NSID (namespaced identifier) under a domain you control, wr
 
 Once a Lexicon is published, other apps can read and write records against it. A published schema can grow, but it cannot make breaking changes:
 
-- Leave fields optional unless a record is meaningless without them (`required` cannot be tightened later).
+- Leave fields optional unless a record is meaningless without them (`required` cannot be added or removed later).
 - Use `knownValues` instead of closed `enum`, and keep unions open.
 - Give record strings `maxGraphemes` and `maxLength` (typically 10 to 20 bytes per grapheme) unless they use a built-in format.
 - Reference accounts by DID (never handle) and other records with `com.atproto.repo.strongRef`.
-- Later, add optional fields freely. Never remove, rename, retype, or shrink limits on existing fields. Breaking changes belong under a new NSID (such as `ratingV2`).
+- Use integers (such as scaled ints) or decimal strings instead of floating-point numbers — AT Protocol's data model forbids floats in records so DAG-CBOR signing and hashing stay deterministic.
+- Later, add optional fields freely. Never remove, rename, retype, or change limits (neither tighten nor widen) on existing fields. Breaking changes belong under a new NSID (such as `ratingV2`).
 
 ## Workflow
 

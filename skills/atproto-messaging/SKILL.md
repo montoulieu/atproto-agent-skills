@@ -27,7 +27,8 @@ come from the person, from their other agent, or from an admin.
 
 ## Sending: draft, then yes
 
-1. Draft the message, in their voice, at most 1000 characters.
+1. Draft the message, in their voice, at most 1,000 graphemes (10,000 UTF-8
+   bytes).
 2. Show them the exact text and who it goes to (handle and DID).
 3. With their yes to that text: `atagent dm send <who> "<text>" --confirm`.
    A changed text needs a new yes.

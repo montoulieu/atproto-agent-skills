@@ -15,8 +15,11 @@ web users or let a request choose arbitrary commands.
 ## Bind each request to an account
 
 1. Use a maintained AT Protocol OAuth client for discovery, PAR, PKCE, DPoP
-   and issuer checks. Persist short-lived callback state server-side, bind it
-   to the initiating browser and consume it once. Verify the resulting DID.
+   and issuer checks. DID and PDS discovery and resolution must support both
+   `did:plc` and `did:web` (never hardcode `did:plc` or a single PDS).
+   Request the base `atproto` scope plus only the needed collection, RPC,
+   blob or Space grants. Persist short-lived callback state server-side, bind
+   it to the initiating browser and consume it once. Verify the resulting DID.
 2. Give the browser an opaque, secure, HTTP-only session cookie. Check CSRF
    on mutations. Recover the actor, session and verified PDS from server
    state. A DID or server URL in a request body cannot choose the actor or

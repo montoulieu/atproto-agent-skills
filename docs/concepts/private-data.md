@@ -19,7 +19,7 @@ at:space/did:plc:alice/com.example.lists.list/groceries
 at:space/<owner DID>/<type>/<key>/<author DID>/<collection>/<record key>
 ```
 
-The first names the Space, the second one record in it. The key is a short name the person will recognise: letters, digits and hyphens. Everyone given the address sees it. Without `--key` the Space gets a random key. A Space has no title of its own; if an app keeps one, it is a record.
+The first names the Space, the second one record in it. A Space type declares its key kind (`skey`) using the same rules as record keys (`tid`, `nsid`, `literal:<value>`, or `any`, 1–512 ASCII characters); for `any` keys, a short slug of letters, digits and hyphens is a clean convention the person will recognise. Everyone given the address sees it. Without `--key` the Space gets a random key. A Space has no title of its own; if an app keeps one, it is a record.
 
 ## Kinds
 
@@ -92,7 +92,7 @@ Everything that takes access away needs `--confirm` (`ConfirmNeeded`). Tell the 
 
 See [Groups](groups.md) and [schema authoring](schema-authoring.md) for related operations. The following operations remain unavailable.
 
-- files inside a Space
+- files inside a Space (the Spaces protocol supports Space-scoped blobs, but `atagent` has not built them yet)
 - mirroring a Space into a local database (`atagent db sync` mirrors public collections only)
 - managed Spaces, beyond reading what one says about itself
 
