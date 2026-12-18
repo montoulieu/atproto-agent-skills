@@ -21,8 +21,8 @@ cd cli && npm ci --ignore-scripts && npm test
 Use Node 24 or newer. CI runs on Node 24 and 26. After source changes
 run `npm run docs` and `npm run build` from `cli/` before the final test.
 
-Two groups of tests guard the help and the docs, so they cannot drift from
-the code:
+Three groups of tests guard the help, the docs, and code modularity, so they
+cannot drift from the code:
 
 - **Help** (`cli/test/help.test.mjs`). Every help line fits in 80 columns.
   Every error code the source raises is listed in `atagent help errors`, and
@@ -39,6 +39,9 @@ the code:
 
   It also checks that every relative link in `README.md`, `AGENTS.md` and
   `docs/` points at a file that exists.
+- **Modularity** (`cli/test/modularity.test.mjs`). Every hand-authored script,
+  module and test in the repo is at most 300 lines, and every module in
+  `cli/src/` opens with a header comment and includes JSDoc on its exports.
 
 Every fix is written test-first: a failing test before the code. See
 [Contributing](contributing.md).

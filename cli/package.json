@@ -22,7 +22,8 @@
     "manifests": "node scripts/manifests.mjs",
     "check:manifests": "node check-manifests.mjs",
     "docs": "node scripts/docs.mjs",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "verify": "npm run check:manifests && npm run docs && npm run build && npm test"
   },
   "dependencies": {
     "@atproto/crypto": "0.5.9",

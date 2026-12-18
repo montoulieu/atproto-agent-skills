@@ -11,8 +11,8 @@ docs page.
 | Path | What it holds |
 | --- | --- |
 | `cli/bin/` | `atagent.mjs`, the tool's entry point |
-| `cli/src/` | the tool's code, one module per area (records, Spaces, sign-in, help, …) |
-| `cli/src/commands/` | commands kept in files of their own: one `.mjs` file per command, loaded when the tool starts |
+| `cli/src/` | the tool's code, modularized by area ([cli/src/README.md](../../cli/src/README.md)) |
+| `cli/src/commands/` | commands kept in their own files: one `.mjs` file per command, loaded when the tool starts; command helpers live in `commands/<name>/` |
 | `cli/test/` | the unit tests (`node --test`), no network |
 | `cli/scripts/` | generators for plugin manifests, the onboarding skill and the reference pages |
 | `bin/atagent` | wrapper for the committed bundle |
@@ -29,11 +29,12 @@ Every fix is written test-first: a failing test before the code. Run the
 tests before you start and before you finish:
 
 ```bash
-cd cli && npm ci --ignore-scripts && npm run docs && npm run build && npm test
+cd cli && npm ci --ignore-scripts && npm run verify
 ```
 
-How the tests are set up, and what else is checked by hand, is in
-[Testing](testing.md).
+`npm run verify` checks the plugin manifests, regenerates the docs, rebuilds
+the bundle, and runs every unit test. How the tests are set up, and what else
+is checked by hand, is in [Testing](testing.md).
 
 ## Plugin manifests
 
@@ -85,6 +86,9 @@ Every command keeps the same rules as the built-in ones
 - A write goes through `ctx.withinBudget(session)` first, says who acts
   (`ctx.getSession` does), and is logged with `ctx.log`.
 - Every help line fits in 80 columns.
+- Every file is at most 300 lines, with a top-of-file header comment and JSDoc
+  on exported symbols in `cli/src/` (put command helpers in
+  `cli/src/commands/<name>/`).
 
 The help tests check the last two kinds of rule: a help line longer than 80
 columns, or a code raised in the source and missing from `atagent help

@@ -98,8 +98,8 @@ commands; [docs/safety.md](docs/safety.md) says what the tool enforces.
 | --- | --- |
 | `cli/bin/atagent.mjs` | source entry point for development |
 | `cli/dist/atagent.mjs` | bundled CLI and MCP server used by plugins |
-| `cli/src/` | the tool; `main.mjs` runs commands, `help.mjs` holds the help text |
-| `cli/src/commands/` | commands kept in their own files, one `.mjs` each |
+| `cli/src/` | the tool; `main.mjs` runs commands, `help.mjs` holds help text ([cli/src/README.md](cli/src/README.md)) |
+| `cli/src/commands/` | commands kept in their own files, one `.mjs` each; helpers go in `commands/<name>/` |
 | `cli/test/` | unit tests (`node:test`), no network |
 | `cli/scripts/docs.mjs` | writes `docs/reference/` from the help |
 | `skills/` | one folder per skill, also visible through the `.agents/skills` link |
@@ -124,6 +124,12 @@ cd cli && npm test
 cd cli && npm run docs
 ```
 
+```bash
+cd cli && npm run verify
+```
+
+`npm run verify` runs `check:manifests`, `docs`, `build`, and `test` in order.
+
 After changing `plugin.json` or `mcp.json`, run `npm run manifests` in
 `cli/`. Edit host differences in `cli/scripts/manifests.mjs` and commit
 the generated files. See [Contributing](docs/development/contributing.md#plugin-manifests).
@@ -142,6 +148,10 @@ link in `README.md`, `AGENTS.md` and `docs/`.
 - **Rules go in the tool.** A skill is advice. Anything that must not go
   wrong is a refusal in the tool, with a `hint` that says what to do next.
 - **Every help line fits in 80 columns** (tested).
+- **Every hand-authored script, module and test is at most 300 lines**, with a
+  file header comment and JSDoc on exported symbols in `cli/src/` (tested by
+  `cli/test/modularity.test.mjs`). Keep helpers for a command in a subfolder
+  `cli/src/commands/<name>/`.
 - **Every error code the source raises is listed in `atagent help errors`**
   (tested). A command module lists its codes in its `errors`.
 - **Errors** are `AtagentError(code, message, hint)`. Results are JSON on
