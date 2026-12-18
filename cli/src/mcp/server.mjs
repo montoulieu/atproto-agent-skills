@@ -6,7 +6,6 @@ import { loadCommands, optionsWith } from '../commands.mjs'
 import { OPTIONS } from '../options.mjs'
 import {
   ANNOTATIONS_SINCE,
-  CAPABILITIES,
   CAPABILITIES_KEY,
   HANDSHAKE,
   INSTRUCTIONS,
@@ -14,7 +13,6 @@ import {
   INVALID_PARAMS,
   INVALID_REQUEST,
   LIST_TTL_MS,
-  METHOD_NOT_FOUND,
   MODERN,
   PARSE_ERROR,
   PROTOCOL_VERSIONS,
@@ -29,6 +27,7 @@ import {
 import { buildTools } from './schema.mjs'
 import { createCommandRunner } from './runner.mjs'
 import { createLoginManager } from './login.mjs'
+import { createNotifications, loadNotificationSource } from './notifications.mjs'
 
 function toolResult({ texts, structured, isError }, version) {
   const result = { content: texts.map((text) => ({ type: 'text', text })), isError: Boolean(isError) }
@@ -93,19 +92,19 @@ function resolveProtocolVersion(method, meta, agreed) {
   }
 }
 
-function createResponder({ tools, byName, handlers, runCommand }) {
+function createResponder({ tools, byName, handlers, runCommand, notifications }) {
   // The version and client capabilities "initialize" settled on.
   let agreed
   let initCapabilities = {}
 
   // Runs synchronously up to the first await, so "initialize" has settled
   // the version before the next line is read.
-  return async function respond({ method, params = {} }) {
+  return async function respond({ method, params = {}, id }) {
     if (!isObject(params)) return failure(INVALID_PARAMS, 'Invalid params: params must be an object')
     if (method === 'initialize') {
       agreed = HANDSHAKE.includes(params.protocolVersion) ? params.protocolVersion : HANDSHAKE[0]
       initCapabilities = isObject(params.capabilities) ? params.capabilities : {}
-      return { result: { protocolVersion: agreed, capabilities: CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } }
+      return { result: { protocolVersion: agreed, capabilities: notifications.capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } }
     }
     const meta = isObject(params._meta) ? params._meta : {}
     const resolved = resolveProtocolVersion(method, meta, agreed)
@@ -117,7 +116,7 @@ function createResponder({ tools, byName, handlers, runCommand }) {
       case 'ping':
         return finish({})
       case 'server/discover':
-        return finish({ supportedVersions: PROTOCOL_VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS, ttlMs: LIST_TTL_MS, cacheScope: 'public', _meta: { [SERVER_KEY]: SERVER_INFO } })
+        return finish({ supportedVersions: PROTOCOL_VERSIONS, capabilities: notifications.capabilities, instructions: INSTRUCTIONS, ttlMs: LIST_TTL_MS, cacheScope: notifications.capabilities.resources ? 'private' : 'public', _meta: { [SERVER_KEY]: SERVER_INFO } })
       case 'tools/list':
         return finish({ tools: tools.map((tool) => listed(tool, version)), ...(modern ? { ttlMs: LIST_TTL_MS, cacheScope: 'public' } : {}) })
       case 'tools/call': {
@@ -131,12 +130,12 @@ function createResponder({ tools, byName, handlers, runCommand }) {
         return finish(toolResult(await handler(given, clientCaps), version))
       }
       default:
-        return failure(METHOD_NOT_FOUND, `Method not found: ${method}`)
+        return notifications.respond(method, params, modern, id, finish)
     }
   }
 }
 
-function createLineDispatcher({ respond, send, stderr, settleClientResponse }) {
+function createLineDispatcher({ respond, send, stderr, settleClientResponse, notifications }) {
   const active = new Set()
   const cancelled = new Set()
   const inFlight = new Set()
@@ -154,7 +153,10 @@ function createLineDispatcher({ respond, send, stderr, settleClientResponse }) {
     }
     if (!('id' in message)) {
       // notifications/initialized and the rest need nothing from this server.
-      if (message.method === 'notifications/cancelled' && isObject(message.params) && active.has(message.params.requestId)) cancelled.add(message.params.requestId)
+      if (message.method === 'notifications/cancelled' && isObject(message.params) && active.has(message.params.requestId)) {
+        cancelled.add(message.params.requestId)
+        notifications.cancel(message.params.requestId)
+      }
       return
     }
     if (!validId(message.id)) return send({ jsonrpc: '2.0', id: null, ...failure(INVALID_REQUEST, 'Invalid Request: the id must be a string or a number') })
@@ -210,6 +212,7 @@ async function readLines(input, receive) {
  *   env?: Record<string, string | undefined>,
  *   runIo?: Record<string, unknown>,
  *   commands?: Array<Record<string, unknown>>,
+ *   notificationSource?: object,
  *   loginWaitMs?: number,
  *   loginStartMs?: number,
  * }} [options]
@@ -223,6 +226,7 @@ export async function serve({
   env = process.env,
   runIo = {},
   commands,
+  notificationSource,
   loginWaitMs = 45_000,
   loginStartMs = 60_000,
 } = {}) {
@@ -240,11 +244,16 @@ export async function serve({
     options, execute, usageResult, outcomeResult, maybeElicit, loginStartMs, loginWaitMs,
   })
   const handlers = { atagent_help: help, atagent_clock: clock, atagent_login: startLogin, atagent_login_wait: waitLogin }
-  const respond = createResponder({ tools, byName, handlers, runCommand })
-  const { receive, drainInFlight } = createLineDispatcher({ respond, send, stderr, settleClientResponse })
+  const notifications = createNotifications(notificationSource, send)
+  const respond = createResponder({ tools, byName, handlers, runCommand, notifications })
+  const { receive, drainInFlight } = createLineDispatcher({ respond, send, stderr, settleClientResponse, notifications })
 
   stderr(`atagent ${VERSION}: MCP server on stdin and stdout, ${tools.length} tools\n`)
-  await readLines(input, receive)
+  try {
+    await readLines(input, receive)
+  } finally {
+    notifications.stop()
+  }
   await drainInFlight()
   return { waitingLogins: waitingCount() }
 }
@@ -262,6 +271,7 @@ export async function serveStdio(options = {}) {
   for (const level of ['log', 'info', 'debug']) console[level] = (...args) => console.error(...args)
   const { waitingLogins } = await serve({
     ...options,
+    notificationSource: options.notificationSource ?? await loadNotificationSource(options.env ?? process.env),
     input: process.stdin,
     output: { write: (text) => write(text) },
     stderr: (text) => process.stderr.write(text),

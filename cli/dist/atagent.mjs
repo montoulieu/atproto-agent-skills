@@ -30825,9 +30825,9 @@ function invalidScope(token2, why) {
     `Permissions are "atproto" plus any of these kinds: ${KINDS.join(", ")}. "atagent help scope" has the flags that build them.`
   );
 }
-function scopeMissing(session, what, missing, also) {
+function scopeMissing(session, what, missing2, also) {
   const held = (session.scope ?? "").split(/\s+/).filter((part) => part && part !== "atproto");
-  const needed = ["atproto", .../* @__PURE__ */ new Set([...held, ...missing])].join(" ");
+  const needed = ["atproto", .../* @__PURE__ */ new Set([...held, ...missing2])].join(" ");
   return new AtagentError(
     "ScopeMissing",
     `The current sign-in does not allow ${what}.`,
@@ -31649,8 +31649,8 @@ function covers(scope, nsid2) {
   return rpcAllows(scope, { nsid: nsid2, aud: CHAT }) || includeAllows(scope, { set: SET, aud: CHAT });
 }
 function requireScope(session, nsids, what) {
-  const missing = nsids.filter((nsid2) => !covers(session.scope, nsid2));
-  if (missing.length) throw scopeMissing(session, what, rpcScopes({ methods: missing, aud: CHAT }));
+  const missing2 = nsids.filter((nsid2) => !covers(session.scope, nsid2));
+  if (missing2.length) throw scopeMissing(session, what, rpcScopes({ methods: missing2, aud: CHAT }));
 }
 async function sessionFor(ctx, flags, nsids) {
   try {
@@ -39916,8 +39916,8 @@ function covers2(scope, nsid2, aud) {
   return rpcAllows(scope, { nsid: nsid2, aud }) || IN_SET.has(nsid2) && includeAllows(scope, { set: SET2 });
 }
 function requireScope2(session, nsids, host, what) {
-  const missing = nsids.filter((nsid2) => !covers2(session.scope, nsid2, host.service));
-  if (missing.length) throw scopeMissing(session, what, rpcScopes({ methods: missing, aud: host.service }));
+  const missing2 = nsids.filter((nsid2) => !covers2(session.scope, nsid2, host.service));
+  if (missing2.length) throw scopeMissing(session, what, rpcScopes({ methods: missing2, aud: host.service }));
 }
 async function sessionFor2(ctx, flags, nsids, host) {
   try {
@@ -40044,9 +40044,9 @@ async function showGroup(target, flags, ctx) {
     if (err.code === "SignInExpired") note = `This is the public view: the sign-in has run out. ${err.hint}`;
   }
   if (session && !covers2(session.scope, M2.getGroup, group.host.service)) {
-    const missing = scopeMissing(session, `reading ${M2.getGroup} on ${group.host.service}`, rpcScopes({ methods: [M2.getGroup], aud: group.host.service }));
-    if (flags.as) throw missing;
-    note = `This is the public view: the sign-in does not cover the fuller one. ${missing.hint}`;
+    const missing2 = scopeMissing(session, `reading ${M2.getGroup} on ${group.host.service}`, rpcScopes({ methods: [M2.getGroup], aud: group.host.service }));
+    if (flags.as) throw missing2;
+    note = `This is the public view: the sign-in does not cover the fuller one. ${missing2.hint}`;
     session = null;
   }
   const answer = session ? await signed(session, "query", M2.getGroup, group.host, { params: { group: group.did } }) : await xrpcQuery(group.host.endpoint, M2.getGroup, { group: group.did }, net).catch((err) => {
@@ -42643,6 +42643,122 @@ var init_login = __esm({
   }
 });
 
+// src/mcp/notifications.mjs
+import { pathToFileURL } from "node:url";
+import { isAbsolute as isAbsolute2 } from "node:path";
+async function loadNotificationSource(env) {
+  const path = env.ATAGENT_MCP_NOTIFICATION_SOURCE;
+  if (!path) return void 0;
+  if (!isAbsolute2(path)) throw new Error("ATAGENT_MCP_NOTIFICATION_SOURCE must be an absolute module path");
+  const { default: source } = await import(pathToFileURL(path).href);
+  if (!source) throw new Error("Notification adapter must export a default source");
+  return source;
+}
+function createNotifications(source, send) {
+  if (source && ["subscribe", "authorize", "read"].some((key) => typeof source[key] !== "function")) {
+    throw new Error("Notification adapter must provide subscribe, authorize and read");
+  }
+  const capabilities = source ? { ...CAPABILITIES, resources: { subscribe: true } } : CAPABILITIES;
+  let active;
+  function stop() {
+    const sub = active;
+    active = void 0;
+    if (!sub) return;
+    sub.controller.abort();
+    sub.resolve?.({});
+  }
+  function start(id) {
+    const controller = new AbortController();
+    const seen = /* @__PURE__ */ new Set();
+    const pending = /* @__PURE__ */ new Set();
+    let resolve5;
+    const done = id === void 0 ? void 0 : new Promise((r) => {
+      resolve5 = r;
+    });
+    const sub = { id, controller, resolve: resolve5 };
+    active = sub;
+    async function onChange(event) {
+      if (active !== sub || typeof event?.id !== "string" || !event.id || seen.has(event.id) || pending.has(event.id)) return;
+      if (pending.size >= MAX_SEEN) return;
+      const key = event.id;
+      pending.add(key);
+      try {
+        if (await source.authorize(event) !== true || active !== sub) return;
+        seen.add(key);
+        if (seen.size > MAX_SEEN) seen.delete(seen.values().next().value);
+        const params3 = { uri: URI, ...id === void 0 ? {} : { _meta: { [SUBSCRIPTION_ID]: id } } };
+        send({ jsonrpc: "2.0", method: "notifications/resources/updated", params: params3 });
+      } catch {
+      } finally {
+        pending.delete(key);
+      }
+    }
+    try {
+      source.subscribe({ signal: controller.signal, onChange });
+    } catch {
+      stop();
+      return invalid("Notification source unavailable");
+    }
+    if (id === void 0) return {};
+    send({ jsonrpc: "2.0", method: "notifications/subscriptions/acknowledged", params: {
+      notifications: { resourceSubscriptions: [URI] },
+      _meta: { [SUBSCRIPTION_ID]: id }
+    } });
+    return done;
+  }
+  async function respond(method, params3, modern, id, finish) {
+    if (!source) return missing(method);
+    switch (method) {
+      case "resources/list":
+        return finish({ resources: [RESOURCE] });
+      case "resources/read":
+        if (params3.uri !== URI) return invalid("Unknown resource");
+        try {
+          return finish({ contents: [{ uri: URI, mimeType: RESOURCE.mimeType, text: JSON.stringify(await source.read()) }] });
+        } catch {
+          return invalid("Notification resource unavailable");
+        }
+      case "resources/subscribe":
+      case "resources/unsubscribe":
+        if (modern) return missing(method);
+        if (params3.uri !== URI) return invalid("Unknown resource");
+        if (active?.id !== void 0) return invalid("A subscription is already active");
+        if (method === "resources/unsubscribe") stop();
+        else if (!active) {
+          const result = start();
+          if (result.error) return result;
+        }
+        return finish({});
+      case "subscriptions/listen": {
+        if (!modern) return missing(method);
+        if (!Array.isArray(params3.notifications?.resourceSubscriptions) || !params3.notifications.resourceSubscriptions.includes(URI)) {
+          return invalid("Request the notification resource");
+        }
+        if (active) return invalid("A subscription is already active");
+        const result = await start(id);
+        return result.error ? result : finish({ _meta: { [SUBSCRIPTION_ID]: id } });
+      }
+      default:
+        return missing(method);
+    }
+  }
+  return { capabilities, respond, stop, cancel: (id) => {
+    if (active?.id === id) stop();
+  } };
+}
+var URI, RESOURCE, SUBSCRIPTION_ID, MAX_SEEN, invalid, missing;
+var init_notifications = __esm({
+  "src/mcp/notifications.mjs"() {
+    init_meta();
+    URI = "atagent://notifications";
+    RESOURCE = { uri: URI, name: "Account notifications", mimeType: "application/json" };
+    SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
+    MAX_SEEN = 4096;
+    invalid = (message2) => ({ error: { code: INVALID_PARAMS, message: message2 } });
+    missing = (method) => ({ error: { code: METHOD_NOT_FOUND, message: `Method not found: ${method}` } });
+  }
+});
+
 // src/mcp/server.mjs
 function toolResult({ texts, structured, isError }, version2) {
   const result = { content: texts.map((text) => ({ type: "text", text })), isError: Boolean(isError) };
@@ -42700,15 +42816,15 @@ function resolveProtocolVersion(method, meta3, agreed) {
     )
   };
 }
-function createResponder({ tools, byName, handlers, runCommand }) {
+function createResponder({ tools, byName, handlers, runCommand, notifications }) {
   let agreed;
   let initCapabilities = {};
-  return async function respond({ method, params: params3 = {} }) {
+  return async function respond({ method, params: params3 = {}, id }) {
     if (!isObject4(params3)) return failure4(INVALID_PARAMS, "Invalid params: params must be an object");
     if (method === "initialize") {
       agreed = HANDSHAKE.includes(params3.protocolVersion) ? params3.protocolVersion : HANDSHAKE[0];
       initCapabilities = isObject4(params3.capabilities) ? params3.capabilities : {};
-      return { result: { protocolVersion: agreed, capabilities: CAPABILITIES, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } };
+      return { result: { protocolVersion: agreed, capabilities: notifications.capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS } };
     }
     const meta3 = isObject4(params3._meta) ? params3._meta : {};
     const resolved = resolveProtocolVersion(method, meta3, agreed);
@@ -42720,7 +42836,7 @@ function createResponder({ tools, byName, handlers, runCommand }) {
       case "ping":
         return finish({});
       case "server/discover":
-        return finish({ supportedVersions: PROTOCOL_VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS, ttlMs: LIST_TTL_MS, cacheScope: "public", _meta: { [SERVER_KEY]: SERVER_INFO } });
+        return finish({ supportedVersions: PROTOCOL_VERSIONS, capabilities: notifications.capabilities, instructions: INSTRUCTIONS, ttlMs: LIST_TTL_MS, cacheScope: notifications.capabilities.resources ? "private" : "public", _meta: { [SERVER_KEY]: SERVER_INFO } });
       case "tools/list":
         return finish({ tools: tools.map((tool) => listed(tool, version2)), ...modern ? { ttlMs: LIST_TTL_MS, cacheScope: "public" } : {} });
       case "tools/call": {
@@ -42734,11 +42850,11 @@ function createResponder({ tools, byName, handlers, runCommand }) {
         return finish(toolResult(await handler(given, clientCaps), version2));
       }
       default:
-        return failure4(METHOD_NOT_FOUND, `Method not found: ${method}`);
+        return notifications.respond(method, params3, modern, id, finish);
     }
   };
 }
-function createLineDispatcher({ respond, send, stderr, settleClientResponse }) {
+function createLineDispatcher({ respond, send, stderr, settleClientResponse, notifications }) {
   const active = /* @__PURE__ */ new Set();
   const cancelled = /* @__PURE__ */ new Set();
   const inFlight = /* @__PURE__ */ new Set();
@@ -42754,7 +42870,10 @@ function createLineDispatcher({ respond, send, stderr, settleClientResponse }) {
       return send({ jsonrpc: "2.0", id: validId(message2?.id) ? message2.id : null, ...failure4(INVALID_REQUEST, "Invalid Request: expected a JSON-RPC 2.0 request or notification") });
     }
     if (!("id" in message2)) {
-      if (message2.method === "notifications/cancelled" && isObject4(message2.params) && active.has(message2.params.requestId)) cancelled.add(message2.params.requestId);
+      if (message2.method === "notifications/cancelled" && isObject4(message2.params) && active.has(message2.params.requestId)) {
+        cancelled.add(message2.params.requestId);
+        notifications.cancel(message2.params.requestId);
+      }
       return;
     }
     if (!validId(message2.id)) return send({ jsonrpc: "2.0", id: null, ...failure4(INVALID_REQUEST, "Invalid Request: the id must be a string or a number") });
@@ -42798,6 +42917,7 @@ async function serve({
   env = process.env,
   runIo = {},
   commands,
+  notificationSource,
   loginWaitMs = 45e3,
   loginStartMs = 6e4
 } = {}) {
@@ -42828,11 +42948,16 @@ async function serve({
     loginWaitMs
   });
   const handlers = { atagent_help: help, atagent_clock: clock, atagent_login: startLogin, atagent_login_wait: waitLogin };
-  const respond = createResponder({ tools, byName, handlers, runCommand });
-  const { receive, drainInFlight } = createLineDispatcher({ respond, send, stderr, settleClientResponse });
+  const notifications = createNotifications(notificationSource, send);
+  const respond = createResponder({ tools, byName, handlers, runCommand, notifications });
+  const { receive, drainInFlight } = createLineDispatcher({ respond, send, stderr, settleClientResponse, notifications });
   stderr(`atagent ${VERSION}: MCP server on stdin and stdout, ${tools.length} tools
 `);
-  await readLines(input2, receive);
+  try {
+    await readLines(input2, receive);
+  } finally {
+    notifications.stop();
+  }
   await drainInFlight();
   return { waitingLogins: waitingCount() };
 }
@@ -42842,6 +42967,7 @@ async function serveStdio(options = {}) {
   for (const level of ["log", "info", "debug"]) console[level] = (...args) => console.error(...args);
   const { waitingLogins } = await serve({
     ...options,
+    notificationSource: options.notificationSource ?? await loadNotificationSource(options.env ?? process.env),
     input: process.stdin,
     output: { write: (text) => write(text) },
     stderr: (text) => process.stderr.write(text)
@@ -42860,6 +42986,7 @@ var init_server = __esm({
     init_schema3();
     init_runner();
     init_login();
+    init_notifications();
     failure4 = (code2, message2, data) => ({ error: { code: code2, message: message2, ...data === void 0 ? {} : { data } } });
     validId = (id) => typeof id === "string" || typeof id === "number" && Number.isFinite(id);
   }
@@ -42959,6 +43086,11 @@ before running (set ATAGENT_MCP_REQUIRE_ELICITATION=1 to require it).
 The tools also carry hints an app can act on: the ones that only read
 are marked read-only; create, blob and login add; put, delete, undo,
 space, call, db and logout may replace or delete.
+
+Optional notifications. A host operator can set
+ATAGENT_MCP_NOTIFICATION_SOURCE to an absolute path to a trusted local
+push adapter module. A client must subscribe to atagent://notifications
+to receive resource update hints. See the wiki Watching for changes.
 
 Errors
   LoginPending           a sign-in for that account is already waiting.
@@ -45092,8 +45224,8 @@ function publicPlace(session) {
     },
     async requireScope(collection, action) {
       if (scopeAllows(session.scope, { collection, action })) return;
-      const missing = scopeFor({ write: [{ collection, actions: [action] }] }).replace(/^atproto\s*/, "");
-      throw scopeMissing(session, `"${action}" on ${collection}`, [missing]);
+      const missing2 = scopeFor({ write: [{ collection, actions: [action] }] }).replace(/^atproto\s*/, "");
+      throw scopeMissing(session, `"${action}" on ${collection}`, [missing2]);
     },
     read: (target) => session.call("query", "com.atproto.repo.getRecord", { params: { repo: session.did, ...target } }),
     create: (target, record4) => session.call("procedure", "com.atproto.repo.createRecord", { body: { repo: session.did, ...target, record: record4 } }),
@@ -45170,8 +45302,8 @@ function spacePlace(session, space2, deps) {
     // A write is read back, so it needs "read_self" too.
     async requireScope(collection, action) {
       if (await allows({ action, collection }) && await allows({ action: "read_self" })) return;
-      const missing = spaceScopes({ ...where, write: [{ collection, actions: [action] }] });
-      throw scopeMissing(session, `"${action}" on ${collection} in ${where.space}`, missing);
+      const missing2 = spaceScopes({ ...where, write: [{ collection, actions: [action] }] });
+      throw scopeMissing(session, `"${action}" on ${collection} in ${where.space}`, missing2);
     },
     read: (target) => session.call("query", "com.atproto.space.getRecord", { params: { ...base3, ...target } }),
     create: (target, record4) => session.call("procedure", "com.atproto.space.createRecord", { body: { ...base3, ...target, record: record4 } }),
@@ -47036,8 +47168,8 @@ async function loadCommands(from3 = BUNDLED_COMMANDS ?? HERE, builtInOptions = O
   const loaded = [];
   for (const [file2, { command: command14 }] of modules) {
     if (!command14) throw new Error(`${file2} exports no "command".`);
-    const missing = REQUIRED.filter((part) => command14[part] === void 0);
-    if (missing.length) throw new Error(`${file2} is missing: ${missing.join(", ")}.`);
+    const missing2 = REQUIRED.filter((part) => command14[part] === void 0);
+    if (missing2.length) throw new Error(`${file2} is missing: ${missing2.join(", ")}.`);
     if (typeof command14.run !== "function") throw new Error(`${file2}: run must be a function.`);
     if (taken.has(command14.name)) throw new Error(`${file2}: "${command14.name}" is already a command.`);
     taken.add(command14.name);

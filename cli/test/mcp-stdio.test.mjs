@@ -198,3 +198,29 @@ test('in the real process, a stray write to stdout by anything else goes to stde
   assert.match(server.stderr(), /a library talking on stdout/)
   assert.match(server.stderr(), /more of the same/)
 })
+
+test('bundled stdio server loads a configured push module and emits JSON-RPC hints', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'atagent-push-'))
+  const adapter = join(directory, 'source.mjs')
+  await writeFile(adapter, `export default {
+    subscribe({ signal, onChange }) {
+      queueMicrotask(() => { if (!signal.aborted) onChange({ id: 'synthetic' }) })
+    },
+    authorize() { return true },
+    read() { return { pending: 1 } },
+  }`)
+  const bundle = fileURLToPath(new URL('../dist/atagent.mjs', import.meta.url))
+  const client = child(process.execPath, [bundle, 'mcp'], { ATAGENT_MCP_NOTIFICATION_SOURCE: adapter })
+  try {
+    const init = await client.request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } })
+    assert.equal(init.result.capabilities.resources.subscribe, true)
+    const uri = 'atagent://notifications'
+    await client.request('resources/subscribe', { uri })
+    await client.request('ping')
+    assert.ok(client.lines.map(JSON.parse).some(message => message.method === 'notifications/resources/updated' && message.params.uri === uri))
+    const read = await client.request('resources/read', { uri })
+    assert.deepEqual(JSON.parse(read.result.contents[0].text), { pending: 1 })
+  } finally {
+    assert.equal(await client.close(), 0)
+  }
+})

@@ -68,6 +68,11 @@ The tools also carry hints an app can act on: the ones that only read
 are marked read-only; create, blob and login add; put, delete, undo,
 space, call, db and logout may replace or delete.
 
+Optional notifications. A host operator can set
+ATAGENT_MCP_NOTIFICATION_SOURCE to an absolute path to a trusted local
+push adapter module. A client must subscribe to atagent://notifications
+to receive resource update hints. See the wiki Watching for changes.
+
 Errors
   LoginPending           a sign-in for that account is already waiting.
                          Call atagent_login_wait.
