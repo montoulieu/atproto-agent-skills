@@ -18,11 +18,10 @@ import { newTid } from './tid.mjs'
 
 const CORE = ['id', 'at', 'op', 'as', 'uri', 'cid', 'prev', 'undoes']
 
-// How long the value a write replaced is kept, so the write can be undone.
-// A record in a private Space should not stay readable on disk for good.
+/** Retention window (14 days in ms) for previous record values kept to support undo. */
 export const UNDO_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 
-// What "atagent log" shows in place of a value from a Space.
+/** Redacted placeholder shown by `atagent log` for Space record values unless `--values` is passed. */
 export const PRIVATE_VALUE = '(private: atagent log --values)'
 
 // Only an update or a delete keeps a record's old value. A change to a Space
@@ -37,15 +36,13 @@ function valueFilter({ id, before }) {
   return { where: where.join(' AND '), args }
 }
 
-// The entries that still hold an old value: one entry, or those before a moment.
+/** List write-log entry IDs that still retain a previous record value, optionally filtered by `id` or `before`. */
 export function heldValues(store, { id, before } = {}) {
   const { where, args } = valueFilter({ id, before })
   return store.db.prepare(`SELECT id FROM writes WHERE ${where} ORDER BY seq`).all(...args).map((row) => row.id)
 }
 
-// Drop the old values of one entry, or of every entry before a moment. The
-// entries stay, with both versions' cids, so "what did you write?" still has
-// an answer; only undo is no longer possible. Returns the ids changed.
+/** Strip retained previous values (preserving CIDs and recording `reason`) and return the updated entry IDs. */
 export function dropValues(store, { id, before, reason }) {
   const { where, args } = valueFilter({ id, before })
   return store.db
@@ -54,13 +51,12 @@ export function dropValues(store, { id, before, reason }) {
     .map((row) => row.id)
 }
 
-// Past the undo window an old value is of no use, so it goes.
+/** Drop retained previous values older than `UNDO_WINDOW_MS`. */
 export function dropExpiredValues(store, now = new Date()) {
   return dropValues(store, { before: new Date(now.getTime() - UNDO_WINDOW_MS), reason: 'expired' })
 }
 
-// The log as "atagent log" prints it: a value from a Space is replaced by a
-// marker unless `values` is set. Its cid stays, so versions can be compared.
+/** Prepare log entries for display, redacting Space record `prev.value` fields unless `values` is true. */
 export function shownEntries(entries, { values = false } = {}) {
   if (values) return entries
   return entries.map((entry) => {
@@ -70,6 +66,7 @@ export function shownEntries(entries, { values = false } = {}) {
   })
 }
 
+/** Expire old undo values and insert a new timestamped write-log entry into the store. */
 export function appendEntry(store, entry, now = new Date()) {
   dropExpiredValues(store, now)
   const full = { id: newTid(), at: now.toISOString(), ...entry }
@@ -101,11 +98,12 @@ function fromRow(row) {
   return { ...entry, ...(row.detail ? JSON.parse(row.detail) : {}) }
 }
 
-// How many changes one account has made through this tool since a moment.
+/** Count writes recorded for actor `as` at or after `since`. */
 export function countSince(store, as, since) {
   return Number(store.db.prepare('SELECT count(*) AS n FROM writes WHERE actor = ? AND at >= ?').get(as, since.toISOString()).n)
 }
 
+/** Query write-log entries in insertion order, optionally filtered by actor (`as`), `since`, or `id`. */
 export function readEntries(store, { as, since, id } = {}) {
   const where = []
   const args = []
@@ -116,8 +114,7 @@ export function readEntries(store, { as, since, id } = {}) {
   return store.db.prepare(sql).all(...args).map(fromRow)
 }
 
-// What it takes to reverse one logged write. `expectCid` is the version the
-// record must still be at; if someone changed it since, the undo must not run.
+/** Compute the reversing operation (`create`, `update`, or `delete`) and `expectCid` for a logged write. */
 export function undoPlan(entry) {
   if (entry.op === 'create') return { op: 'delete', uri: entry.uri, expectCid: entry.cid }
   if (entry.op === 'update') return { op: 'update', uri: entry.uri, record: entry.prev.value, expectCid: entry.cid }

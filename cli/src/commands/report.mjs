@@ -79,6 +79,7 @@ Errors
   OutcomeUnknown     the connection failed while sending: it may have
                      arrived. Do not send it again without the person.`
 
+/** Command definition exported to `src/commands.mjs` for `atagent report`. */
 export const command = {
   name: 'report',
   group: 'Bluesky',

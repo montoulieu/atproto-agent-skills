@@ -8,8 +8,7 @@ import { AtagentError } from './errors.mjs'
 
 const utf8 = new TextDecoder()
 
-// Extract a did:key signing key from a DID document's verificationMethod list
-// (e.g. '#atproto' for repository commits, '#atproto_label' for labelers).
+/** Extract a `did:key` signing key from a DID document's `verificationMethod` entry (default `#atproto`). */
 export function signingKeyOf(doc, fragment = '#atproto') {
   const full = doc?.id ? `${doc.id}${fragment}` : fragment
   const vm = (doc?.verificationMethod ?? []).find((m) => m && (m.id === fragment || m.id === full))
@@ -34,7 +33,7 @@ export function signingKeyOf(doc, fragment = '#atproto') {
   return null
 }
 
-// Verify an ATProto v3 repository commit signature against its account's did:key.
+/** Verify an ATProto v3 repository commit signature against its account's `did:key`. */
 export async function verifyCommit(commit, signingKey) {
   if (!signingKey || !commit || typeof commit !== 'object') return false
   if (!(commit.sig instanceof Uint8Array) || commit.sig.length === 0) return false
@@ -47,8 +46,7 @@ export async function verifyCommit(commit, signingKey) {
   }
 }
 
-// Verify a repository CAR archive: every block CID, root commit ownership, and
-// (when signingKey is given) the commit signature.
+/** Verify a repository CAR archive's block CIDs, root commit DID, and optional commit signature. */
 export async function verifyRepoCar(carBytes, { did, signingKey } = {}) {
   const { roots, blocks, bad } = readCar(carBytes)
   if (bad.length) throw new CarError(`${bad.length} block(s) do not match their CID`)
@@ -106,7 +104,7 @@ function walkMst(blocks, rootLink, targetKey) {
   return null
 }
 
-// Verify a com.atproto.sync.getRecord CAR proof for one public record.
+/** Verify a `com.atproto.sync.getRecord` CAR proof for one public record against `signingKey`. */
 export async function verifyRecordProof(carBytes, { did, collection, rkey, signingKey }) {
   if (!signingKey) {
     throw new AtagentError('RecordUnverified', `Cannot verify ${did}: no #atproto signing key in its DID document.`)
@@ -150,12 +148,7 @@ export async function verifyRecordProof(carBytes, { did, collection, rkey, signi
   return { found: true, verified: true, uri: `at://${did}/${collection}/${rkey}`, cid: recordCid, value, rev: verified.rev }
 }
 
-// Fetch a public record, verifying its MST proof and commit signature via
-// com.atproto.sync.getRecord. A proof that is present but fails throws
-// RecordUnverified and never falls back. When no proof can be had (no signing
-// key, or the server will not give one) the unsigned answer from
-// com.atproto.repo.getRecord comes back marked verified: false with an
-// unverifiedReason, so a caller can never mistake it for a checked one.
+/** Fetch a public record with MST proof verification, falling back to an unverified read only when no proof is available. */
 export async function fetchVerifiedRecord({ pds, did, collection, rkey, signingKey, noKeyReason }, net) {
   let reason
   if (!signingKey) {
@@ -198,8 +191,7 @@ function labelSigBytes(sig) {
   return null
 }
 
-// Verify a moderation label's DAG-CBOR signature against its labeler's #atproto_label key.
-// Returns 'valid', 'invalid', or 'unsigned' (when the label carries no sig field).
+/** Verify a moderation label's DAG-CBOR signature against `#atproto_label`, returning `'valid'`, `'invalid'`, or `'unsigned'`. */
 export async function verifyLabelSignature(label, signingKey) {
   const sig = labelSigBytes(label?.sig)
   if (!sig || !signingKey) return 'unsigned'

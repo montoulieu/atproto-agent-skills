@@ -11,20 +11,20 @@ import { resolveLexicon } from './lexicon.mjs'
 import { rpcAllows, includedSets, permissionSetAllowsRpc } from './scope.mjs'
 import { AtagentError, UsageError } from './errors.mjs'
 
-// Bluesky's app server, as a service a sign-in names, and its two public hosts:
-// the cached one for reads, and the one that also searches posts unsigned.
+/** Bluesky AppView service DID for authenticated proxy calls. */
 export const APPVIEW = 'did:web:api.bsky.app#bsky_appview'
+/** Public cached Bluesky AppView host for unauthenticated reads. */
 export const PUBLIC_APPVIEW = 'https://public.api.bsky.app'
+/** Bluesky AppView host supporting unauthenticated post search. */
 export const SEARCH_APPVIEW = 'https://api.bsky.app'
-// Bluesky's own moderation service (moderation.bsky.app).
+/** DID of Bluesky's own moderation service (`moderation.bsky.app`). */
 export const BSKY_MODERATION = 'did:plc:ar7c4by46qjdydhdevvrndac'
 
 const ADDRESS_HELP = 'Give a handle, a DID, an at:// address, or a bsky.app address such as https://bsky.app/profile/<who>/post/<key>.'
 const BSKY_URL = /^https:\/\/(?:www\.)?bsky\.app\/profile\/([^/?#]+)(?:\/(post|feed|lists)\/([^/?#]*))?\/?(?:[?#].*)?$/
 const URL_COLLECTIONS = { post: 'app.bsky.feed.post', feed: 'app.bsky.feed.generator', lists: 'app.bsky.graph.list' }
 
-// What an address names: an account ({ who }), or a record in its repository
-// ({ who, collection, rkey }). `who` is a handle or a DID, as given.
+/** Parse a handle, DID, `at://` URI, or `bsky.app` URL into `{ who }` or `{ who, collection, rkey }`. */
 export function parseAddress(input) {
   const text = String(input ?? '').trim()
   let who
@@ -56,10 +56,10 @@ function safeDecode(text) {
   }
 }
 
-// Does this sign-in allow calling a method on a service? An rpc: grant (or
-// an old all-in-one grant) answers at once. A permission set is read from its
-// published Lexicon; one that cannot be read is named in `unchecked`, so the
-// caller can say it went ahead without knowing.
+/**
+ * Check whether an OAuth grant (direct `rpc:` or included permission sets) permits calling `nsid` on `aud`.
+ * Lists unreadable permission-set NSIDs in `unchecked`.
+ */
 export async function grantAllowsRpc(granted, { nsid, aud }, net) {
   if (rpcAllows(granted, { nsid, aud })) return { allowed: true }
   const unchecked = []
@@ -76,9 +76,7 @@ export async function grantAllowsRpc(granted, { nsid, aud }, net) {
   return unchecked.length ? { allowed: false, unchecked } : { allowed: false }
 }
 
-// A labeling service, from its DID document: where to ask it for labels
-// (null when the account runs none), and its own server, which holds its
-// declaration (app.bsky.labeler.service/self).
+/** Resolve a labeling service's DID document to `{ did, endpoint, pds, signingKey? }`. */
 export async function labelerInfo(did, net) {
   const doc = await resolveDid(did, net)
   const service = (doc?.service ?? []).find(
@@ -88,7 +86,7 @@ export async function labelerInfo(did, net) {
   return { did, endpoint: service ? service.serviceEndpoint.replace(/\/$/, '') : null, pds: pdsEndpoint(doc), ...(signingKey ? { signingKey } : {}) }
 }
 
-// The same, for a service that must be one.
+/** Resolve a labeler's info or throw `NotALabeler` if its DID document has no `#atproto_labeler` service. */
 export async function requireLabeler(did, net) {
   const info = await labelerInfo(did, net)
   if (!info.endpoint) {
@@ -97,8 +95,7 @@ export async function requireLabeler(did, net) {
   return info
 }
 
-// The labels still in force. For one labeler, subject and value the latest
-// word counts: a negation removes a label made before it. Expired ones go.
+/** Filter labels to those currently in force after applying latest-timestamp negations and expirations. */
 export function activeLabels(labels, now = new Date()) {
   const latest = new Map()
   for (const label of Array.isArray(labels) ? labels : []) {
@@ -115,13 +112,12 @@ const time = (text) => {
   return Number.isNaN(ms) ? 0 : ms
 }
 
-// The global label values (atproto, shared by every labeler) that change what
-// a reader sees. !hide cannot be clicked through; the rest are warnings.
+/** Global label value (`!hide`) that hides content without click-through. */
 export const HIDE = '!hide'
+/** Global label values that surface a content warning to readers. */
 export const WARN = ['!warn', 'porn', 'sexual', 'graphic-media', 'nudity']
 
-// What labels ask of a reader. `groups` says where each set of labels sits:
-// [{ on: 'post' | 'account' | 'profile', labels }].
+/** Evaluate active labels across `[{ on, labels }]` groups and return `{ hide, warn }`. */
 export function moderate(groups, now = new Date()) {
   const hide = []
   const warn = []

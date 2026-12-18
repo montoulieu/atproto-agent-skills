@@ -24,13 +24,15 @@ const DNS_ABSENT = new Set(['ENOTFOUND', 'ENODATA', 'NXDOMAIN', 'ENONAME'])
 const LOOKUP_HINT = 'Nothing was decided. Try again in a moment.'
 const lookupFailed = (nsid, what, err) =>
   new AtagentError('LexiconLookupFailed', `Could not look up the Lexicon for ${nsid}: ${what} (${err?.code ?? err?.message ?? 'no answer'}).`, LOOKUP_HINT)
-// "Not published" is the only failure a local schema file may fill in for.
+/** Return whether an error is `LexiconNotFound`, the only failure a local `--schema` file may fill in for. */
 export const isNotPublished = (err) => err instanceof AtagentError && err.code === 'LexiconNotFound'
 
+/** Convert an NSID's authority segments into the reversed DNS domain name. */
 export function nsidAuthorityDomain(nsid) {
   return nsid.split('.').slice(0, -1).reverse().join('.')
 }
 
+/** Resolve an NSID's published Lexicon schema via `_lexicon.<domain>` DNS TXT and the publisher's PDS. */
 export async function resolveLexicon(nsid, net) {
   if (!isNsid(nsid)) throw new AtagentError('InvalidNsid', `Not an NSID: ${nsid}`)
   const name = `_lexicon.${nsidAuthorityDomain(nsid)}`
@@ -134,6 +136,10 @@ function collectRecordErrors(lexicons, collection, lexRecord, firstErr) {
   return errors.length ? errors : [firstErr.message]
 }
 
+/**
+ * Validate a record against its Lexicon, transitive external refs, and rich-text facets.
+ * When `preferPublished` is true, local `schemas` fill in only for unpublished Lexicons.
+ */
 export async function validateRecord({ collection, record, schemas = [], preferPublished = false }, net) {
   const local = new Map(schemas.map((s) => [s.id, s]))
   const known = new Map(preferPublished ? [] : local)

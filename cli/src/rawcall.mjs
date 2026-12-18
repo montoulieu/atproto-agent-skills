@@ -53,6 +53,7 @@ const BULK_L = byLower(BULK)
 const SPACE_COMMANDS_L = byLower(SPACE_COMMANDS)
 const HARMLESS_L = new Set(lower([...HARMLESS]))
 
+/** Refuse raw XRPC calls that return credentials, bypass guarded writes or Space commands, or alter the account. */
 export function refuseRawCall(kind, given) {
   const nsid = given.toLowerCase()
   if (SECRETS_L.has(nsid)) {

@@ -7,10 +7,12 @@
 
 import { parseCid } from './car.mjs'
 
+/** Default timeout in milliseconds when downloading a blob. */
 export const BLOB_TIMEOUT_MS = 5 * 60_000
 
 const SHA256 = 0x12
 
+/** Fetch a blob URL, following at most one `RedirectRefused` location under the same `net` rules. */
 export async function fetchBlob(net, url, { timeoutMs = BLOB_TIMEOUT_MS } = {}) {
   try {
     return await net.fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
@@ -20,8 +22,7 @@ export async function fetchBlob(net, url, { timeoutMs = BLOB_TIMEOUT_MS } = {}) 
   }
 }
 
-// The SHA-256 digest a CID names, to check a file against. Null when the text
-// is not a CID this tool reads, or names another kind of hash.
+/** Extract the SHA-256 digest buffer from a CID string, or `null` if invalid or another hash algorithm. */
 export function sha256Of(cid) {
   let parsed
   try {

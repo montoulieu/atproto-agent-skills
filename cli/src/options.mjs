@@ -1,6 +1,7 @@
 // Every flag the built-in commands take. A command module adds its own
 // (src/commands.mjs), and may not give one of these a different meaning.
 
+/** Built-in CLI flag definitions in `node:util` `parseArgs` format. */
 export const OPTIONS = {
   as: { type: 'string' },
   public: { type: 'boolean' },

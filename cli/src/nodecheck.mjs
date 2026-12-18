@@ -2,9 +2,10 @@
 // the middle, with a message that does not say why. bin/atagent.mjs asks here
 // first. This file imports nothing, so it loads on any Node that runs modules.
 
+/** Minimum required Node.js major version. */
 export const MIN_NODE = 24
 
-// The error to print, as one JSON line, or null when this Node will do.
+/** Return a structured `NodeTooOld` error object when `version` is below `MIN_NODE`, or `null`. */
 export function nodeTooOld(version = process.versions.node) {
   const major = Number(String(version).split('.')[0])
   if (major >= MIN_NODE) return null

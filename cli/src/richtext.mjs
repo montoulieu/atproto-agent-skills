@@ -78,8 +78,7 @@ function checkFacet(text, facet, at, strict) {
   return problems
 }
 
-// Returns a list of problems, empty when every range sits where it should.
-// Looks through the whole record, because rich text can be nested.
+/** Validate UTF-8 byte ranges and feature values for all rich-text facets in a record, returning problem messages. */
 export function checkRichText(record) {
   const problems = []
   const strict = typeof record?.$type === 'string' && record.$type.startsWith('app.bsky.')

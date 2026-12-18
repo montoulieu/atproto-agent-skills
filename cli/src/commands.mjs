@@ -30,7 +30,7 @@ import { BUNDLED_COMMANDS } from './bundled-commands.mjs'
 const HERE = new URL('./commands/', import.meta.url)
 const REQUIRED = ['name', 'group', 'summary', 'help', 'run']
 
-// The built-in commands, which a module may not take over.
+/** Built-in command names that external command modules may not override. */
 export const BUILT_IN = [
   'help', 'whois', 'resolve', 'agent', 'describe', 'ls', 'get', 'lex', 'validate', 'scope', 'login', 'status', 'logout',
   'create', 'put', 'delete', 'log', 'undo', 'app', 'uses', 'find', 'db', 'call', 'space', 'blob',
@@ -50,8 +50,7 @@ async function modulesIn(dir) {
   return modules
 }
 
-// `from` is a folder of modules, or the modules themselves as [file name,
-// module] pairs, which is how the bundle passes them (src/bundled-commands.mjs).
+/** Load and validate command modules from a directory URL or `[fileName, module]` pairs. */
 export async function loadCommands(from = BUNDLED_COMMANDS ?? HERE, builtInOptions = OPTIONS) {
   const modules = Array.isArray(from) ? from : await modulesIn(from)
   const taken = new Set(BUILT_IN)
@@ -76,7 +75,7 @@ export async function loadCommands(from = BUNDLED_COMMANDS ?? HERE, builtInOptio
   return loaded
 }
 
-// Every flag the modules add, merged with the tool's own.
+/** Merge built-in CLI flag specs with every loaded command module's `options`. */
 export function optionsWith(builtIn, commands) {
   return Object.assign({}, builtIn, ...commands.map((c) => c.options ?? {}))
 }
@@ -99,8 +98,7 @@ function wrap(text, width) {
   return lines
 }
 
-// One entry in the general help: the usage, then what it does in the second
-// column, wrapped to 80 columns.
+/** Format one general-help command summary wrapped to 80 columns. */
 export function formatSummary({ usage, text }) {
   const head = `  ${usage}`
   const body = wrap(text, WIDTH - COLUMN)
@@ -111,7 +109,7 @@ export function formatSummary({ usage, text }) {
   return [head, ...body.map((l) => pad + l)].join('\n')
 }
 
-// The module commands, grouped under their headings, for the general help.
+/** Format loaded command modules grouped under their headings for general help output. */
 export function generalSection(commands) {
   if (!commands.length) return ''
   const groups = new Map()
@@ -121,7 +119,7 @@ export function generalSection(commands) {
 
 const CODE_COLUMN = 25
 
-// The module commands' error codes, in the layout of "atagent help errors".
+/** Format loaded command modules' error codes in the layout of `atagent help errors`. */
 export function errorsSection(commands) {
   const rows = commands.flatMap((c) => Object.entries(c.errors ?? {}))
   if (!rows.length) return ''

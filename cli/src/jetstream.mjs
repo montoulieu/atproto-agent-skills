@@ -12,16 +12,21 @@
 import { xrpcUrl } from './xrpc.mjs'
 import { AtagentError } from './errors.mjs'
 
+/** Named Jetstream v2 WebSocket endpoints (`us-east`, `us-west`). */
 export const HOSTS = {
   'us-east': 'wss://jetstream.us-east.bsky.network',
   'us-west': 'wss://jetstream.us-west.bsky.network',
 }
+/** XRPC subscription NSID for Jetstream events. */
 export const NSID = 'network.bsky.jetstream.subscribeEvents'
+/** WebSocket subprotocol required by Jetstream v2 JSON streams. */
 export const SUBPROTOCOL = 'xrpc.v1.json'
-// A cursor at or above this is a time in microseconds, not a seq.
+/** Minimum numeric cursor treated as a Unix microsecond timestamp rather than a `seq`. */
 export const TIME_CURSOR_FLOOR = 1e15
+/** Approximate retention window (in hours) for Jetstream event replay. */
 export const KEPT_HOURS = 36
 
+/** Build a Jetstream subscription WebSocket URL with optional filters and cursor. */
 export function streamUrl(host, { collections = [], dids = [], kinds = [], cursor } = {}) {
   return xrpcUrl(host, NSID, {
     kinds: kinds.length ? kinds : undefined,
@@ -31,7 +36,7 @@ export function streamUrl(host, { collections = [], dids = [], kinds = [], curso
   })
 }
 
-// One event as a line of output: what an agent needs, and the record itself.
+/** Normalize a Jetstream event payload (`commit`, `identity`, or `account`) into a compact object, or `null`. */
 export function eventLine(p) {
   const kind = String(p?.$type ?? '').split('#')[1]
   if (!Number.isSafeInteger(p?.seq) || typeof p.did !== 'string') return null
@@ -51,8 +56,7 @@ export function eventLine(p) {
   }
 }
 
-// When an event was seen, in microseconds since 1970: a cursor that means the
-// same on any Jetstream server, unlike seq.
+/** Convert an ISO-8601 timestamp string into Unix microseconds for cross-server cursors, or `null`. */
 export function micros(iso) {
   const match = /^(.*T\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$/.exec(String(iso ?? ''))
   if (!match) return null
@@ -120,9 +124,10 @@ async function whyRefused(net, url, host, cursor) {
   return new AtagentError('StreamFailed', `Could not open a stream from ${host} (a plain request got HTTP ${res.status}).`, 'Try again; if it keeps failing, try --host us-west.')
 }
 
-// Follow the stream. `lastSeq` is the last event already seen: anything at
-// or below it is skipped, so a cursor can safely point at it. A dropped
-// connection is opened again once, from the last event seen.
+/**
+ * Stream bounded Jetstream events until `max` or `deadline`, skipping events at or below `lastSeq`
+ * and reconnecting once if the connection drops.
+ */
 export async function follow({ net, host, filters, cursor, lastSeq = null, max, deadline, now = Date.now, onEvent, onNote = () => {} }) {
   const startedUs = now() * 1000
   let count = 0

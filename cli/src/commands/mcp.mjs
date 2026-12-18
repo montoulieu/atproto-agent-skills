@@ -78,6 +78,7 @@ Errors
   ConfirmationRequired   ATAGENT_MCP_REQUIRE_ELICITATION=1 is set and the MCP
                          client does not support elicitation.`
 
+/** Command definition exported to `src/commands.mjs` for `atagent mcp`. */
 export const command = {
   name: 'mcp',
   group: 'For agents without a shell',

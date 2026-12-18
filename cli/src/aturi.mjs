@@ -5,6 +5,7 @@ import { AtagentError } from './errors.mjs'
 
 const KEY_RULE = 'A key is letters, digits and . _ : ~ - only, with no spaces or slashes.'
 
+/** Parse an `at://` URI into `{ repo, collection?, rkey? }`, validating collection and record key syntax. */
 export function parseAtUri(uri) {
   if (typeof uri !== 'string' || !uri.startsWith('at://')) {
     throw new AtagentError('InvalidUri', `Not an at:// URI: ${uri}`)
@@ -22,6 +23,7 @@ export function parseAtUri(uri) {
   return out
 }
 
+/** Format `{ repo, collection?, rkey? }` into an `at://` URI string. */
 export function formatAtUri({ repo, collection, rkey }) {
   let uri = `at://${repo}`
   if (collection) uri += `/${collection}`
@@ -36,6 +38,7 @@ export function formatAtUri({ repo, collection, rkey }) {
 
 const SPACE_PREFIX = 'at:space/'
 
+/** Return whether `uri` is a Space address starting with `at:space/`. */
 export function isSpaceUri(uri) {
   return typeof uri === 'string' && uri.startsWith(SPACE_PREFIX)
 }
@@ -49,6 +52,7 @@ function requireDid(value, what, uri) {
   )
 }
 
+/** Parse an `at:space/` address into Space or record parts, requiring DIDs for owner and author. */
 export function parseSpaceUri(uri) {
   if (!isSpaceUri(uri)) throw new AtagentError('InvalidUri', `Not a Space address (it must start with at:space/): ${uri}`)
   const parts = uri.slice(SPACE_PREFIX.length).split('/')
@@ -71,6 +75,7 @@ export function parseSpaceUri(uri) {
   return { ...out, author, collection, rkey }
 }
 
+/** Format Space or Space-record fields into an `at:space/` address string. */
 export function formatSpaceUri({ authority, type, skey, author, collection, rkey }) {
   const space = `${SPACE_PREFIX}${authority}/${type}/${skey}`
   return author ? `${space}/${author}/${collection}/${rkey}` : space

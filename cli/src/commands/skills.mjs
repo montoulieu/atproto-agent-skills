@@ -15,8 +15,7 @@ async function isFile(path) {
   return Boolean(await stat(path).then((s) => s.isFile(), () => false))
 }
 
-// The fields at the top of a SKILL.md, between its --- lines. Values are one
-// line, or a folded block (">" or "|") of the indented lines under the key.
+/** Parse YAML-like `---` front matter fields from a `SKILL.md` document into a key-value map. */
 export function frontMatter(text) {
   const block = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)
   const fields = {}
@@ -111,6 +110,7 @@ async function install(flags, ctx) {
   return 0
 }
 
+/** Command definition exported to `src/commands.mjs` for `atagent skills`. */
 export const command = {
   name: 'skills',
   group: 'Skills',

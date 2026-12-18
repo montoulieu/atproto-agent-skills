@@ -14,6 +14,7 @@ import { dropExpiredValues } from './journal.mjs'
 import { ENCRYPTED_GROUPS, encryptValue, decryptValue, isEncryptedEnvelope, osKeychain, generateMasterKey } from './secrets.mjs'
 import { AtagentError } from './errors.mjs'
 
+/** Resolve the default state directory from `ATAGENT_HOME`, `XDG_STATE_HOME`, or `~/.local/state/atagent`. */
 export function defaultStateDir(env = process.env) {
   if (env.ATAGENT_HOME) return env.ATAGENT_HOME
   const base = env.XDG_STATE_HOME || join(homedir(), '.local', 'state')
@@ -55,13 +56,7 @@ const SCHEMA = `
 const LOCK_TTL_MS = 90_000
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// `now` is the clock the undo window is measured against (tests set it).
-// `keychain` controls at-rest encryption of OAuth sessions in SQLite:
-//   - false (or ATAGENT_KEYCHAIN=off): store plaintext in mode-0600 SQLite
-//   - 'os': use the OS keychain (macOS/Linux/Windows), falling back to mode-0600
-//     SQLite with a note unless ATAGENT_KEYCHAIN=required
-//   - { get, set }: an explicit keychain adapter (for tests)
-export async function openStore(dir = defaultStateDir(), { now, keychain = false, env = {}, onNote } = {}) {
+async function initDatabase(dir, now) {
   await mkdir(dir, { recursive: true, mode: 0o700 })
   await chmod(dir, 0o700)
   const path = join(dir, 'atagent.db')
@@ -78,7 +73,10 @@ export async function openStore(dir = defaultStateDir(), { now, keychain = false
   db.exec(SCHEMA)
   // Old values past the undo window go every time the log is opened.
   dropExpiredValues({ db }, now ?? new Date())
+  return { path, db }
+}
 
+function createKeyLoader({ dir, path, keychain, env, onNote }) {
   const mode = String(env.ATAGENT_KEYCHAIN ?? '').toLowerCase()
   const required = mode === 'required'
   const adapter = mode === 'off' || keychain === false ? null : keychain === 'os' ? osKeychain(dir) : keychain
@@ -92,7 +90,7 @@ export async function openStore(dir = defaultStateDir(), { now, keychain = false
     onNote?.(`note: OS keychain unavailable (${err?.message ?? 'no keychain'}); sign-in grants are stored unencrypted in ${path} (mode 0600).\n`)
   }
 
-  function loadKey({ create }) {
+  return function loadKey({ create }) {
     if (!adapter) return null
     if (masterKey) return masterKey
     if (keychainFailed && !required) return null
@@ -117,6 +115,36 @@ export async function openStore(dir = defaultStateDir(), { now, keychain = false
       return null
     }
   }
+}
+
+// Run `fn` while holding a named lock that other `atagent` processes respect.
+// Refresh tokens are single-use: two processes refreshing the same sign-in
+// at once would lose it, so the refresh happens under this lock. A lock
+// whose holder died is taken over once it expires.
+async function withDbLock(db, name, fn) {
+  const owner = randomUUID()
+  for (;;) {
+    const taken = db
+      .prepare(
+        'INSERT INTO locks (name, owner, expires) VALUES (?, ?, ?) ' +
+          'ON CONFLICT (name) DO UPDATE SET owner = excluded.owner, expires = excluded.expires ' +
+          'WHERE locks.expires < ?',
+      )
+      .run(name, owner, Date.now() + LOCK_TTL_MS, Date.now())
+    if (taken.changes > 0) break
+    await sleep(25 + Math.random() * 25)
+  }
+  try {
+    return await fn()
+  } finally {
+    db.prepare('DELETE FROM locks WHERE name = ? AND owner = ?').run(name, owner)
+  }
+}
+
+/** Open or initialize the owner-only SQLite state store with optional keychain encryption and process locks. */
+export async function openStore(dir = defaultStateDir(), { now, keychain = false, env = {}, onNote } = {}) {
+  const { path, db } = await initDatabase(dir, now)
+  const loadKey = createKeyLoader({ dir, path, keychain, env, onNote })
 
   const get = db.prepare('SELECT value FROM kv WHERE grp = ? AND key = ?')
   const put = db.prepare(
@@ -159,29 +187,8 @@ export async function openStore(dir = defaultStateDir(), { now, keychain = false
     keys(group) {
       return list.all(group).map((row) => row.key)
     },
-
-    // Run `fn` while holding a named lock that other `atagent` processes respect.
-    // Refresh tokens are single-use: two processes refreshing the same sign-in
-    // at once would lose it, so the refresh happens under this lock. A lock
-    // whose holder died is taken over once it expires.
-    async withLock(name, fn) {
-      const owner = randomUUID()
-      for (;;) {
-        const taken = db
-          .prepare(
-            'INSERT INTO locks (name, owner, expires) VALUES (?, ?, ?) ' +
-              'ON CONFLICT (name) DO UPDATE SET owner = excluded.owner, expires = excluded.expires ' +
-              'WHERE locks.expires < ?',
-          )
-          .run(name, owner, Date.now() + LOCK_TTL_MS, Date.now())
-        if (taken.changes > 0) break
-        await sleep(25 + Math.random() * 25)
-      }
-      try {
-        return await fn()
-      } finally {
-        db.prepare('DELETE FROM locks WHERE name = ? AND owner = ?').run(name, owner)
-      }
+    withLock(name, fn) {
+      return withDbLock(db, name, fn)
     },
     close() {
       db.close()

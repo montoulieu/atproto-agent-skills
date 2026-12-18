@@ -16,8 +16,7 @@ function isMissingName(err) {
   return ['ENOTFOUND', 'ENODATA', 'ESERVFAIL', 'ENXDOMAIN'].includes(err?.code)
 }
 
-// handle -> DID, or null when the handle resolves nowhere.
-// DNS first (_atproto.<handle> TXT "did=..."), then https://<handle>/.well-known/atproto-did.
+/** Resolve a handle to a DID via `_atproto.<handle>` DNS TXT, then `/.well-known/atproto-did`, or `null`. */
 export async function resolveHandle(handle, net) {
   let records = []
   try {
@@ -42,7 +41,7 @@ export async function resolveHandle(handle, net) {
   return isDid(did) ? did : null
 }
 
-// DID -> DID document.
+/** Fetch and validate the DID document for a `did:plc:` or bare-host `did:web:` identifier. */
 export async function resolveDid(did, net) {
   let url
   if (did.startsWith('did:plc:')) {
@@ -73,6 +72,7 @@ export async function resolveDid(did, net) {
   return doc
 }
 
+/** Extract the `#atproto_pds` service endpoint URL (without trailing slash) from a DID document, or `null`. */
 export function pdsEndpoint(doc) {
   const service = (doc?.service ?? []).find(
     (s) => (s.id === '#atproto_pds' || s.id === `${doc.id}#atproto_pds`) && s.type === 'AtprotoPersonalDataServer',
@@ -80,14 +80,14 @@ export function pdsEndpoint(doc) {
   return typeof service?.serviceEndpoint === 'string' ? service.serviceEndpoint.replace(/\/$/, '') : null
 }
 
-// Every service an account names, as "<did>#<id>": what --aud and --proxy take.
+/** List every service in a DID document as `{ service, type, endpoint }` with normalized `<did>#<id>` IDs. */
 export function servicesOf(doc) {
   return (doc?.service ?? [])
     .filter((s) => typeof s?.id === 'string' && typeof s?.serviceEndpoint === 'string')
     .map((s) => ({ service: s.id.startsWith('#') ? `${doc.id}${s.id}` : s.id, type: s.type, endpoint: s.serviceEndpoint.replace(/\/$/, '') }))
 }
 
-// Whether the account is live on its server. "unknown" is an answer too.
+/** Query the PDS for repository status and return `{ active, status? }`, or `{ active: 'unknown' }`. */
 export async function accountStatus({ did, pds }, net) {
   if (!pds) return { active: 'unknown' }
   try {
@@ -100,6 +100,7 @@ export async function accountStatus({ did, pds }, net) {
   }
 }
 
+/** Extract the first valid `at://` handle claimed in a DID document's `alsoKnownAs`, or `null`. */
 export function claimedHandle(doc) {
   const entry = (doc?.alsoKnownAs ?? []).find((aka) => typeof aka === 'string' && aka.startsWith('at://'))
   const handle = entry ? entry.slice('at://'.length) : null
@@ -107,8 +108,7 @@ export function claimedHandle(doc) {
   return isHandle(handle) ? handle : null
 }
 
-// The principals an agent's DID document declares. A declaration alone proves
-// nothing: see checkAgentBinding.
+/** Extract unique principal DIDs declared via `ident.link/agent-of/` entries in `alsoKnownAs`. */
 export function declaredPrincipals(doc) {
   const out = []
   for (const aka of doc?.alsoKnownAs ?? []) {
@@ -119,8 +119,7 @@ export function declaredPrincipals(doc) {
   return out
 }
 
-// Accepts a handle or a DID. The handle is verified only when the DID document
-// claims it AND it resolves back to the same DID.
+/** Resolve a handle or DID to `{ did, handle, handleVerified, pds, agentOf }` with bidirectional handle verification. */
 export async function describeIdentity(input, net) {
   const given = String(input).replace(/^at:\/\//, '').replace(/^@/, '')
   let did
@@ -151,12 +150,10 @@ export async function describeIdentity(input, net) {
   }
 }
 
-// Is this account an agent, and whose? Both halves must hold: the agent's DID
-// document declares the principal, and the principal's repository holds an
-// endorsement of exactly this agent. The endorsement is read from the
-// principal's own PDS and checked against the principal's signing key. An
-// endorsement that cannot be checked is reported 'unverified' and never
-// confirms the agent.
+/**
+ * Verify whether an account's declared `agent-of` principals have signed `link.ident.endorsement` records on their PDS.
+ * Uncheckable endorsements report `'unverified'` and never confirm the agent.
+ */
 export async function checkAgentBinding(input, net) {
   const who = await describeIdentity(input, net)
   const principals = []

@@ -9,6 +9,7 @@ const ALPHABET = '234567abcdefghijklmnopqrstuvwxyz'
 const clockId = BigInt(randomInt(1024))
 let lastMicros = 0n
 
+/** Generate a monotonically increasing 13-character base32-sortable TID for `nowMs`. */
 export function newTid(nowMs = Date.now()) {
   let micros = BigInt(Math.floor(nowMs)) * 1000n
   if (micros <= lastMicros) micros = lastMicros + 1n

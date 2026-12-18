@@ -1,6 +1,7 @@
 // Unauthenticated XRPC calls. Errors carry the server's error name so callers
 // can tell "record not found" from "server unreachable".
 
+/** Error thrown when an XRPC HTTP response returns a non-OK status, preserving server code and `retryAfter`. */
 export class XrpcError extends Error {
   constructor({ status, error, message, nsid, host, retryAfter }) {
     super(message || error || `HTTP ${status}`)
@@ -14,6 +15,7 @@ export class XrpcError extends Error {
   }
 }
 
+/** Build an XRPC endpoint URL on `host` for `nsid` with query parameters. */
 export function xrpcUrl(host, nsid, params) {
   const url = new URL(`/xrpc/${nsid}`, host)
   for (const [key, value] of Object.entries(params ?? {})) {
@@ -32,6 +34,7 @@ function waitFrom(headers) {
   return undefined
 }
 
+/** Decode an XRPC `Response` as JSON or a binary summary, throwing `XrpcError` on non-OK status. */
 export async function readXrpcResponse(res, { nsid, host }) {
   const bytes = new Uint8Array(await res.arrayBuffer())
   const text = new TextDecoder().decode(bytes)
@@ -51,17 +54,18 @@ export async function readXrpcResponse(res, { nsid, host }) {
   return body
 }
 
+/** Perform an unauthenticated XRPC query against `host` for `nsid` and return the parsed response. */
 export async function xrpcQuery(host, nsid, params, net) {
   const res = await net.fetch(xrpcUrl(host, nsid, params))
   return readXrpcResponse(res, { nsid, host })
 }
 
+/** Fetch a single public record via `com.atproto.repo.getRecord`. */
 export async function getRecord({ pds, repo, collection, rkey }, net) {
   return xrpcQuery(pds, 'com.atproto.repo.getRecord', { repo, collection, rkey }, net)
 }
 
-// True when the error means "that record is not there", as opposed to
-// "we could not find out".
+/** Return true when `err` is an `XrpcError` indicating that the requested record does not exist. */
 export function isRecordNotFound(err) {
   if (!(err instanceof XrpcError)) return false
   if (err.error === 'RecordNotFound') return true

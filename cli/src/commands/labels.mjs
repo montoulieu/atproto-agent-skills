@@ -59,6 +59,7 @@ Errors
   NotALabeler  the account names no labeling service (#atproto_labeler)
                in its DID document. Check the DID.`
 
+/** Command definition exported to `src/commands.mjs` for `atagent labels`. */
 export const command = {
   name: 'labels',
   group: 'Bluesky',

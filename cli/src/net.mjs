@@ -103,6 +103,10 @@ async function assertPublicSocket(url, lookup) {
   await assertPublic(new URL(url.href.replace(/^wss:/, 'https:')), lookup)
 }
 
+/**
+ * Build the live network adapter (`fetch`, `openSocket`, `resolveTxt`, and directory URLs),
+ * enforcing public HTTPS/WSS targets and refusing redirects unless `ATAGENT_ALLOW_HTTP` is set.
+ */
 export function realNet(env = process.env, { fetch: send = fetch, lookup = dnsLookup, WebSocket: Socket = globalThis.WebSocket } = {}) {
   const local = Boolean(env.ATAGENT_ALLOW_HTTP)
   return {
