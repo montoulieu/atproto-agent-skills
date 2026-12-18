@@ -44,7 +44,7 @@ test('every manifest names the same plugin, version and description', async () =
   }
   for (const path of ['plugin.json', '.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) {
     const m = await json(path)
-    assert.equal(m.license, 'MIT OR Apache-2.0', path)
+    assert.equal(m.license, 'MIT', path)
     assert.deepEqual(m.keywords, first.keywords, path)
   }
 })

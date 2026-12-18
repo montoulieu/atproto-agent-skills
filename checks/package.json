@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "description": "A throwaway local atproto network for trying the atagent tool and the skills end to end.",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "scripts": {
     "network": "node start-network.mjs"
   },

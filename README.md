@@ -98,57 +98,16 @@ More: [For agents](docs/for-agents.md) and [What the tool guarantees](docs/safet
 
 ## Wiki
 
-Browse the full [wiki index](docs/README.md) for a one-line summary of every page:
+Browse the full [wiki index](docs/README.md) for a one-line summary of every page.
 
-- **Start here**: [Optional tour](ONBOARDING.md) ·
-  [Getting started](docs/getting-started.md) ·
-  [For agents](docs/for-agents.md) ·
-  [Install for your agent host](docs/install.md) ·
-  [Host checks](docs/install-notes.md) ·
-  [MCP server mode](docs/mcp.md)
-- **Concepts**: [atproto basics](docs/concepts/atproto-basics.md) ·
-  [Sign-in and permissions](docs/concepts/sign-in-and-permissions.md) ·
-  [Public records](docs/concepts/public-records.md) ·
-  [Private data (Spaces)](docs/concepts/private-data.md) ·
-  [Identity and agents](docs/concepts/identity-and-agents.md) ·
-  [Finding apps](docs/concepts/finding-apps.md) ·
-  [Local data](docs/concepts/local-data.md)
-- **Apps and workflows**: [Reading Bluesky](docs/concepts/bluesky.md) ·
-  [Watching for changes](docs/concepts/watching.md) ·
-  [Labels and moderation](docs/concepts/labels-and-moderation.md) ·
-  [Memory](docs/concepts/memory.md) ·
-  [Groups](docs/concepts/groups.md) ·
-  [Messaging](docs/concepts/messaging.md) ·
-  [Writing a schema](docs/concepts/schema-authoring.md) ·
-  [Designing an app](docs/concepts/app-design.md) ·
-  [Export](docs/concepts/export.md)
-- **Guides**: [Look up an account](docs/guides/look-up-an-account.md) ·
-  [Find an app](docs/guides/find-an-app.md) ·
-  [Write and undo a record](docs/guides/write-and-undo-a-record.md) ·
-  [Attach a file](docs/guides/attach-a-file.md) ·
-  [Share a list in a Space](docs/guides/share-a-list-in-a-space.md) ·
-  [Mirror and query records](docs/guides/mirror-and-query-records.md) ·
-  [Call an app's API](docs/guides/call-an-app-api.md) ·
-  [Link an agent to its owner](docs/guides/link-an-agent-to-its-owner.md)
-- **Reference**: [Commands](docs/reference/commands.md) ·
-  [Errors](docs/reference/errors.md) ·
-  [Limits](docs/reference/limits.md) ·
-  [Skills](docs/reference/skills.md) ·
-  [Configuration](docs/reference/configuration.md)
-- **Safety**: [What the tool guarantees](docs/safety.md)
-- **Development**: [Testing](docs/development/testing.md) ·
-  [Contributing](docs/development/contributing.md) ·
-  [Design decisions](docs/development/design-decisions.md) ·
-  [Coverage](docs/development/coverage.md) ·
-  [The audit](docs/development/audit.md) ·
-  [How the skills were tried](docs/development/trials.md) ·
-  [Roadmap](docs/development/roadmap.md) ·
-  [Open decisions](docs/development/open-decisions.md)
+| Start here | Concepts | Apps & workflows |
+| --- | --- | --- |
+| [Optional tour](ONBOARDING.md)<br>[Getting started](docs/getting-started.md)<br>[For agents](docs/for-agents.md)<br>[Install for your agent host](docs/install.md)<br>[Host checks](docs/install-notes.md)<br>[MCP server mode](docs/mcp.md) | [atproto basics](docs/concepts/atproto-basics.md)<br>[Sign-in and permissions](docs/concepts/sign-in-and-permissions.md)<br>[Public records](docs/concepts/public-records.md)<br>[Private data (Spaces)](docs/concepts/private-data.md)<br>[Identity and agents](docs/concepts/identity-and-agents.md)<br>[Finding apps](docs/concepts/finding-apps.md)<br>[Local data](docs/concepts/local-data.md) | [Reading Bluesky](docs/concepts/bluesky.md)<br>[Watching for changes](docs/concepts/watching.md)<br>[Labels and moderation](docs/concepts/labels-and-moderation.md)<br>[Memory](docs/concepts/memory.md)<br>[Groups](docs/concepts/groups.md)<br>[Messaging](docs/concepts/messaging.md)<br>[Writing a schema](docs/concepts/schema-authoring.md)<br>[Designing an app](docs/concepts/app-design.md)<br>[Export](docs/concepts/export.md) |
 
-## Status
+| Guides | Reference & safety | Development |
+| --- | --- | --- |
+| [Look up an account](docs/guides/look-up-an-account.md)<br>[Find an app](docs/guides/find-an-app.md)<br>[Write and undo a record](docs/guides/write-and-undo-a-record.md)<br>[Attach a file](docs/guides/attach-a-file.md)<br>[Share a list in a Space](docs/guides/share-a-list-in-a-space.md)<br>[Mirror and query records](docs/guides/mirror-and-query-records.md)<br>[Call an app's API](docs/guides/call-an-app-api.md)<br>[Link an agent to its owner](docs/guides/link-an-agent-to-its-owner.md) | [Commands](docs/reference/commands.md)<br>[Errors](docs/reference/errors.md)<br>[Limits](docs/reference/limits.md)<br>[Skills](docs/reference/skills.md)<br>[Configuration](docs/reference/configuration.md)<br>[What the tool guarantees](docs/safety.md) | [Testing](docs/development/testing.md)<br>[Contributing](docs/development/contributing.md)<br>[Design decisions](docs/development/design-decisions.md)<br>[Coverage](docs/development/coverage.md)<br>[The audit](docs/development/audit.md)<br>[How the skills were tried](docs/development/trials.md)<br>[Roadmap](docs/development/roadmap.md)<br>[Open decisions](docs/development/open-decisions.md) |
 
-CI runs the unit test suite on Node 24 and 26, and release checks cover plugin packaging plus a live OAuth, timeline, and public write/undo round trip. See [Testing](docs/development/testing.md) and [Coverage](docs/development/coverage.md) for what is built, what is refused on purpose, and which features (such as Spaces and groups) have only been exercised against local servers.
+## License
 
-## Licence
-
-MIT OR Apache-2.0, at your option.
+[MIT](LICENSE.txt)

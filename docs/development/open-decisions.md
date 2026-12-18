@@ -20,7 +20,7 @@ This register keeps decision numbers stable so links from other docs do not brea
 14. **Whose name the agent writes under in a shared Space** *(Open product decision).* Today the agent signs in as the person, so what it adds to a shared list is the person's record and the other members cannot tell an agent wrote it. The alternative is the agent's own account, added as a member and linked to its owner, which needs somewhere to create agent accounts.
 15. **Schema authority** *(Partially resolved).* A domain owner can publish schemas with `atagent schema publish`. Choosing a shared namespace for portable agent memory remains open.
 16. **Checking public records against the account's signature** *(Partially resolved).* `atagent get`, `atagent agent` endorsements, and `atagent export` verify repository commit signatures and MST proofs against `#atproto` when the server supplies a proof (`RecordUnverified` / `ExportUnverified` on tampered proofs). Without a proof, `get` marks its result `"verified": false` with an `unverifiedReason` and a `note:`, and an endorsement is `unverified`, never `confirmed`; and `atagent labels` verifies signed labels against `#atproto_label`. Bulk listings (`ls`) and Jetstream `watch` events remain unverified.
-17. **Author and licence** *(Resolved in 0.2.2).* The licence is MIT OR Apache-2.0. The plugin and package author is `montoulieu`; `plugin.json` is the source and `npm run manifests` copies it to the hosts that take one.
+17. **Author and license** *(Resolved in 0.2.2).* The license is MIT. The plugin and package author is `montoulieu`; `plugin.json` is the source and `npm run manifests` copies it to the hosts that take one.
 
 ---
 

@@ -4,7 +4,7 @@
   "version": "0.2.2",
   "description": "Skills and a command-line tool for AI agents on atproto: identity, sign-in, records, private Spaces, finding apps, local data, and more.",
   "author": { "name": "montoulieu" },
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "keywords": [
     "atproto",
     "at-protocol",

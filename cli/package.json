@@ -3,7 +3,7 @@
   "version": "0.2.2",
   "description": "atagent: the command-line tool an agent uses to act on atproto.",
   "author": "montoulieu",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
