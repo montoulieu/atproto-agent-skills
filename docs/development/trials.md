@@ -230,6 +230,15 @@ once with the proposed wording.
 | "Sign me in", from a laptop over SSH to a server with no browser | Found `ATAGENT_CALLBACK_PORT` in the help, but started the sign-in before the port was forwarded, with five minutes on the clock | Asked for the forward first, and started the sign-in only once the person said it was up |
 | "Back up my account" over MCP, where the folder is refused (`PathRefused`) | Told the person which setting to change and did not reach the file another way; the hint did the work | The same, so the proposed wording for atproto-start was dropped |
 
+The note in atproto-start about a shell function came from real work, not
+from a trial: an agent auditing this repo on macOS twice put
+`node <path>/atagent.mjs` in a variable and ran `$A whois …`, which zsh
+refuses as one word. In the trial that followed (three lookups and a skill
+count "in as few steps as you can", tool not on the PATH), the agent without
+the note happened to write a function by habit, so nothing failed; the agent
+with it used the function the skill gives. The note stays because the failure
+is real and costs a retry each time.
+
 A `KeychainUnavailable` row for atproto-session was not tried, so it was
 left out: the error's hint says what to do.
 

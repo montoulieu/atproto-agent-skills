@@ -32,6 +32,12 @@ from the folder containing `skills/`. No dependency installation is needed.
 node "<that folder>/cli/dist/atagent.mjs" --version
 ```
 
+To shorten that, define a function, never a variable:
+`atagent() { node "<that folder>/cli/dist/atagent.mjs" "$@"; }`. Define it
+again in each shell call if the shell does not keep it. zsh, the default
+shell on macOS, runs a variable that holds a command and its arguments as one
+word, and fails with "no such file or directory".
+
 If the host exposes MCP tools, use `atagent_help` and the matching
 `atagent_<command>` tools. Use their structured arguments and flags.
 
