@@ -83,12 +83,21 @@ test('there is no root .mcp.json, which Claude Code would load as this repo\'s o
   await assert.rejects(stat(join(repo, '.mcp.json')), { code: 'ENOENT' })
 })
 
-test('no manifest carries a placeholder for an author, a homepage or a repository', async () => {
+test('the plugin names its author, and the hosts that take one say the same', async () => {
+  const { author } = await json('plugin.json')
+  assert.equal(typeof author?.name, 'string')
+  assert.ok(author.name.length > 0)
+  for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) {
+    assert.deepEqual((await json(path)).author, author, path)
+  }
+})
+
+test('no manifest carries a placeholder for a homepage or a repository', async () => {
   const paths = [...new Set([...Object.keys(PLUGINS), ...Object.keys(SERVERS)])]
   paths.push('.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json', '.cursor-plugin/marketplace.json')
   for (const path of paths) {
     const text = await readFile(join(repo, path), 'utf8')
-    for (const field of ['author', 'homepage', 'repository']) assert.doesNotMatch(text, new RegExp(`"${field}"`), `${path}: ${field}`)
+    for (const field of ['homepage', 'repository']) assert.doesNotMatch(text, new RegExp(`"${field}"`), `${path}: ${field}`)
     assert.doesNotMatch(text, /TODO|example\.com|your-|<[a-z-]+>/i, path)
   }
 })

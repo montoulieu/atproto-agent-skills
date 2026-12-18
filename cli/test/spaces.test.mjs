@@ -244,6 +244,17 @@ test('listSpaces leaves out a Space the sign-in does not cover, even when the se
   const result = await listSpaces({ session })
   assert.deepEqual(result.spaces.map((s) => s.key), ['groceries'])
   assert.equal(result.spaces[0].from, 'server')
+  assert.equal('note' in result, false)
+})
+
+test('listSpaces notes when the sign-in covers only owned Spaces', async () => {
+  const w = await world()
+  const mine = `at:space/${BOB}/${TYPE}/gifts`
+  w.addSpace(mine)
+  const session = w.session(BOB, { scope: `atproto space:*?authority=${BOB}&action=read` })
+  const result = await listSpaces({ session })
+  assert.deepEqual(result.spaces.map((s) => s.key), ['gifts'])
+  assert.match(result.note, /own Spaces/i)
 })
 
 test('listSpaces with no Space permission says how to get one', async () => {

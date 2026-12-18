@@ -23,6 +23,13 @@ building an app with data of its own. Tell them what you found; the choice is
 theirs. To add to a type someone else owns, use a sidecar: a record of your
 own type with the same record key, never a near-copy of theirs.
 
+## Prototype locally before publishing
+
+While the person is still exploring an app idea, keep a draft schema file on
+disk (`--schema <file>`) and validate against it locally. Do not ask them for
+a domain name or DNS setup until the shape is settled and other apps or
+accounts need to read records of that type.
+
 ## The name
 
 - Under a domain the person controls, reversed: `com.example.book` for
@@ -35,7 +42,10 @@ own type with the same record key, never a near-copy of theirs.
 
 ## Fields that can grow
 
-Every record written under one version must fit the next, and the reverse.
+Apply these schema defaults yourself and describe the fields to the person in
+plain words (what each field holds) rather than quizzing them on Lexicon
+syntax. Every record written under one version must fit the next, and the
+reverse.
 
 - Optional unless a record is useless without it. Required is forever.
 - A set of values is a string with `knownValues`, never `enum`. Unions open.

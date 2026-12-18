@@ -264,7 +264,7 @@ test('a module command is a tool too, runs through the command line, and counts 
     join(dir, 'echo.mjs'),
     `export const command = {
       name: 'echo', group: 'Testing', summary: { usage: 'atagent echo <word>', text: 'say a word back' },
-      help: 'atagent echo <word> [--loud]\\n\\nSays the word back.', options: { loud: { type: 'boolean' } }, maxArgs: 1,
+      help: 'atagent echo <word> [--loud]\\n\\nSays the word back.', options: { loud: { type: 'boolean' } }, maxArgs: 1, files: () => [],
       async run(args, flags, ctx) { ctx.print({ said: flags.loud ? args[0].toUpperCase() : args[0] }); return 0 },
     }`,
   )

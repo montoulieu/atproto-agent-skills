@@ -151,17 +151,23 @@ export async function verifyRecordProof(carBytes, { did, collection, rkey, signi
 }
 
 // Fetch a public record, verifying its MST proof and commit signature via
-// com.atproto.sync.getRecord when the account publishes a signing key and the
-// server supports it. Never falls back if a cryptographic proof fails.
-export async function fetchVerifiedRecord({ pds, did, collection, rkey, signingKey }, net) {
-  if (signingKey) {
+// com.atproto.sync.getRecord. A proof that is present but fails throws
+// RecordUnverified and never falls back. When no proof can be had (no signing
+// key, or the server will not give one) the unsigned answer from
+// com.atproto.repo.getRecord comes back marked verified: false with an
+// unverifiedReason, so a caller can never mistake it for a checked one.
+export async function fetchVerifiedRecord({ pds, did, collection, rkey, signingKey, noKeyReason }, net) {
+  let reason
+  if (!signingKey) {
+    reason = noKeyReason ?? 'the account publishes no #atproto signing key in its DID document'
+  } else {
     const nsid = 'com.atproto.sync.getRecord'
     const url = xrpcUrl(pds, nsid, { did, collection, rkey })
-    let res
+    let res = null
     try {
       res = await net.fetch(url)
-    } catch {
-      res = null
+    } catch (err) {
+      reason = `its server could not be asked for a signed proof (${err.message})`
     }
     if (res) {
       if (res.ok) {
@@ -173,16 +179,16 @@ export async function fetchVerifiedRecord({ pds, did, collection, rkey, signingK
         return { uri: proof.uri, cid: proof.cid, value: proof.value, verified: true }
       }
       // If the server explicitly answered RecordNotFound / RepoNotFound, surface it.
-      if (res.status === 400 || res.status === 404) {
-        const body = await res.clone().json().catch(() => null)
-        if (body && ['RecordNotFound', 'RepoNotFound'].includes(body.error)) {
-          await readXrpcResponse(res, { nsid, host: pds })
-        }
+      const body = await res.clone().json().catch(() => null)
+      if ((res.status === 400 || res.status === 404) && body && ['RecordNotFound', 'RepoNotFound'].includes(body.error)) {
+        await readXrpcResponse(res, { nsid, host: pds })
       }
-      // Otherwise (e.g. 501 / MethodNotImplemented / unmocked test route), fall back to repo.getRecord.
+      const code = typeof body?.error === 'string' ? ` ${body.error.slice(0, 64)}` : ''
+      reason = `its server gave no signed proof (HTTP ${res.status}${code})`
     }
   }
-  return getRecord({ pds, repo: did, collection, rkey }, net)
+  const record = await getRecord({ pds, repo: did, collection, rkey }, net)
+  return { ...record, verified: false, unverifiedReason: reason }
 }
 
 function labelSigBytes(sig) {

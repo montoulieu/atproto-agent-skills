@@ -105,6 +105,35 @@ function externalRefs(schema) {
 //                    is not published. A file can never stand in for the
 //                    published one, or it could wave anything through.
 // The answer names the schemas that came from a file in `unpublished`.
+// @atproto/lexicon stops at the first failing property of an object. When a
+// record fails, check each declared property on its own so an agent can fix
+// every problem in one pass instead of one error per round trip.
+function collectRecordErrors(lexicons, collection, lexRecord, firstErr) {
+  const doc = lexicons.get(collection)
+  const main = doc?.defs?.main
+  const obj = main?.type === 'record' ? main.record : null
+  if (obj?.type !== 'object' || !obj.properties || !lexRecord || typeof lexRecord !== 'object' || Array.isArray(lexRecord)) {
+    return [firstErr.message]
+  }
+  const errors = []
+  for (const [key, propDef] of Object.entries(obj.properties)) {
+    const single = {
+      type: 'object',
+      properties: { [key]: propDef },
+      ...(obj.required?.includes(key) ? { required: [key] } : {}),
+      ...(obj.nullable?.includes(key) ? { nullable: [key] } : {}),
+    }
+    lexicons.remove(collection)
+    lexicons.add({ ...doc, defs: { ...doc.defs, main: { ...main, record: single } } })
+    try {
+      lexicons.assertValidRecord(collection, lexRecord)
+    } catch (err) {
+      errors.push(err.message)
+    }
+  }
+  return errors.length ? errors : [firstErr.message]
+}
+
 export async function validateRecord({ collection, record, schemas = [], preferPublished = false }, net) {
   const local = new Map(schemas.map((s) => [s.id, s]))
   const known = new Map(preferPublished ? [] : local)
@@ -140,14 +169,23 @@ export async function validateRecord({ collection, record, schemas = [], preferP
 
   const lexicons = new Lexicons()
   try {
-    for (const nsid of resolved) lexicons.add(known.get(nsid))
-    lexicons.assertValidRecord(collection, jsonToLex(record))
+    for (const nsid of resolved) lexicons.add(structuredClone(known.get(nsid)))
   } catch (err) {
     return { valid: false, error: err.message, resolved }
   }
+  const lexRecord = jsonToLex(record)
+  const errors = []
+  try {
+    lexicons.assertValidRecord(collection, lexRecord)
+  } catch (err) {
+    errors.push(...collectRecordErrors(lexicons, collection, lexRecord, err))
+  }
   // A schema cannot see whether a mention, link or tag sits on the right words.
   const misplaced = checkRichText(record)
-  if (misplaced.length) return { valid: false, error: misplaced.join(' '), resolved }
+  if (misplaced.length) errors.push(...misplaced)
+  if (errors.length) {
+    return { valid: false, error: errors[0], ...(errors.length > 1 ? { errors } : {}), resolved }
+  }
   const used = unpublished.filter((nsid) => resolved.includes(nsid))
   // A schema lets a record carry fields it does not define, so a misspelt
   // field name passes. Name them: the app that reads the record ignores them.

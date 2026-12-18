@@ -14,6 +14,8 @@
 //   dryRun    true when it honours --dry-run
 //   errors    { Code: 'what it means and what to do' }, for "atagent help errors"
 //   topics    { name: page }, more pages for "atagent help <name>"
+//   files     (args, flags) => every local path it reads or writes, for the
+//             MCP file sandbox; a command without it is refused over MCP
 //
 // ctx is what the built-in commands use (see contextFor in main.mjs): print,
 // stderr, net, env, flags, getStore, getSession, log, withinBudget, writeDeps,

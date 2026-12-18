@@ -22,6 +22,7 @@ import { BUILT_IN, loadCommands, optionsWith } from './commands.mjs'
 import { OPTIONS } from './options.mjs'
 import { COMMANDS, TOPICS } from './help.mjs'
 import { AtagentError } from './errors.mjs'
+import { defaultStateDir } from './store.mjs'
 
 const MODERN = ['2026-07-28']
 const HANDSHAKE = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
@@ -160,24 +161,72 @@ function insideAny(candidate, roots) {
   })
 }
 
-// Every local file path argument or flag a command would read or write.
-function filePathsOf(command, args, flags) {
-  const paths = []
-  if (['create', 'put', 'validate'].includes(command) && args[1] && args[1] !== '-') paths.push(args[1])
-  if (command === 'blob' && args[0] === 'upload' && args[1]) paths.push(args[1])
-  if (command === 'memory' && args[0] === 'import' && args[1]) paths.push(args[1])
-  if (command === 'schema' && ['check', 'diff', 'publish'].includes(args[0]) && args[1]) paths.push(args[1])
-  if (flags.out !== undefined && flags.out !== null) paths.push(String(flags.out))
-  if (command === 'export' && flags.resume !== undefined && flags.resume !== null) paths.push(String(flags.resume))
-  if (command === 'schema' && flags.against !== undefined && flags.against !== null) paths.push(String(flags.against))
-  if (flags.schema !== undefined && flags.schema !== null) {
-    for (const s of Array.isArray(flags.schema) ? flags.schema : [flags.schema]) paths.push(String(s))
-  }
-  return paths
+// The local files each command would read or write, from its words and
+// flags: every file word (all of them, not only the first), every path flag,
+// and the default a command writes to when no path is given. A module
+// command may say this itself with files(args, flags); one that says nothing
+// here or there is refused over MCP, so a new command cannot slip past the
+// sandbox. The tool's own state (sign-ins, memory, app databases, --resume
+// and --into names) is reached by name, never by a path the caller gives.
+const NONE = () => []
+const listOf = (value) => (value === undefined || value === null ? [] : [value].flat().map(String))
+// create, put and validate read the record from a file, or "-" for "input".
+const recordFile = (args) => (args[1] !== undefined && args[1] !== '-' ? [args[1]] : [])
+
+export const FILES = {
+  whois: NONE,
+  agent: NONE,
+  describe: NONE,
+  ls: NONE,
+  get: NONE,
+  lex: NONE,
+  app: NONE,
+  uses: NONE,
+  find: NONE,
+  status: NONE,
+  scope: NONE,
+  log: NONE,
+  login: NONE,
+  logout: NONE,
+  delete: NONE,
+  undo: NONE,
+  space: NONE,
+  call: NONE,
+  // App databases are named, and live in the state folder.
+  db: NONE,
+  bsky: NONE,
+  labels: NONE,
+  report: NONE,
+  dm: NONE,
+  group: NONE,
+  // --resume and --into are names kept in the state folder.
+  watch: NONE,
+  create: recordFile,
+  put: recordFile,
+  validate: recordFile,
+  blob: (args) => (args[0] === 'upload' ? args.slice(1) : []),
+  memory: (args) => (args[0] === 'import' ? args.slice(1) : []),
+  export: (args, flags) => listOf(flags.resume),
 }
 
-function checkMcpPaths(command, args, flags, env) {
-  const paths = filePathsOf(command, args, flags)
+// Flags that name a local file for every command that takes them.
+const PATH_FLAGS = ['out', 'schema']
+
+function filePathsOf(command, args, flags, module) {
+  const declared = typeof module?.files === 'function' ? module.files : FILES[command]
+  if (!declared) return null
+  return [...declared(args, flags), ...PATH_FLAGS.flatMap((name) => listOf(flags[name]))]
+}
+
+function checkMcpPaths(command, args, flags, env, module) {
+  const paths = filePathsOf(command, args, flags, module)
+  if (!paths) {
+    return new AtagentError(
+      'PathRefused',
+      `MCP refused "atagent ${command}": it does not say which local files it reads or writes, so the file sandbox cannot check it.`,
+      'Run it in a terminal instead. A command module says which files it touches with files(args, flags).',
+    )
+  }
   if (!paths.length) return null
   const raw = String(env.ATAGENT_MCP_ALLOWED_DIRS ?? '')
     .split(delimiter)
@@ -188,6 +237,17 @@ function checkMcpPaths(command, args, flags, env) {
       'PathRefused',
       `MCP refused local file access for "${paths[0]}": no directories are allowed (ATAGENT_MCP_ALLOWED_DIRS is unset).`,
       'Use "-" with "input" for JSON records, or set ATAGENT_MCP_ALLOWED_DIRS in the MCP server environment to the directory(s) it may access.',
+    )
+  }
+  // The state folder holds sign-ins and memory: never a file to name here,
+  // even when an allowed folder contains it.
+  const state = [resolveReal(defaultStateDir(env))]
+  const own = paths.find((p) => insideAny(p, state))
+  if (own) {
+    return new AtagentError(
+      'PathRefused',
+      `MCP refused local file access for "${own}": it is in atagent's own state folder, which holds sign-ins and memory.`,
+      'Use a path inside ATAGENT_MCP_ALLOWED_DIRS and outside the state folder.',
     )
   }
   const roots = raw.map(resolveReal)
@@ -558,7 +618,7 @@ export async function serve({
   async function runCommand(command, given, clientCaps) {
     const prepared = prepare(command, given)
     if (prepared.problem) return usageResult(command, prepared.problem)
-    const pathErr = checkMcpPaths(command, prepared.args, prepared.flags, env)
+    const pathErr = checkMcpPaths(command, prepared.args, prepared.flags, env, modules.get(command))
     if (pathErr) return errorResult(pathErr)
     const elicitErr = await maybeElicit(command, prepared, clientCaps)
     if (elicitErr) return errorResult(elicitErr)

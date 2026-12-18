@@ -102,6 +102,19 @@ test('createRecord refuses a record that fails its Lexicon', async () => {
   assert.equal(writes(session).length, 0)
 })
 
+test('createRecord lists all validation errors when a record has several problems', async () => {
+  const session = fakeSession()
+  const validate = async () => ({
+    valid: false,
+    error: 'Record/a is wrong',
+    errors: ['Record/a is wrong', 'Record/b is missing'],
+  })
+  await assert.rejects(
+    createRecord({ collection: COLLECTION, record: note(), ackPublic: true }, deps(session, { validate })),
+    (err) => err.code === 'InvalidRecord' && /Record\/a/.test(err.message) && /Record\/b/.test(err.message),
+  )
+})
+
 test('createRecord refuses when the Lexicon cannot be found, unless told to skip the check', async () => {
   const validate = async () => ({ valid: false, unresolved: true, error: 'No Lexicon publisher found' })
   const session = fakeSession()
@@ -253,8 +266,10 @@ test('undoEntry of an update restores the previous value', async () => {
   const session = fakeSession({ records: { [`${COLLECTION}/n1`]: note('old') } })
   const d = deps(session)
   await updateRecord({ uri: `at://${ME}/${COLLECTION}/n1`, record: note('new'), ackPublic: true }, d)
-  await undoEntry({ entry: { id: 'j1', ...d.journal[0] }, ackPublic: true }, d)
+  const undone = await undoEntry({ entry: { id: 'j1', ...d.journal[0] }, ackPublic: true }, d)
   assert.equal(session.db.get(`${COLLECTION}/n1`).text, 'old')
+  assert.equal(undone.validated, false)
+  assert.match(undone.validationNote, /restor/i)
 })
 
 test('undoEntry of a delete puts the record back under the same key', async () => {

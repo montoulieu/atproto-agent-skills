@@ -168,3 +168,17 @@ test('help errors says a redirect is followed one step only for a file checked a
   assert.match(entry, /one step/)
   assert.match(entry, /CID/)
 })
+
+test('the login help lists --key and --authority for a Space sign-in', () => {
+  assert.match(COMMANDS.login, /--key KEY/)
+  assert.match(COMMANDS.login, /--authority DID/)
+})
+
+test('the login help says how to sign in over SSH with ATAGENT_CALLBACK_PORT', () => {
+  assert.match(COMMANDS.login, /ATAGENT_CALLBACK_PORT/)
+  assert.match(COMMANDS.login, /ssh -L (\S+):127\.0\.0\.1:\1/)
+})
+
+test('the errors page lists CallbackPortBusy', () => {
+  assert.match(errorsPage, /^  CallbackPortBusy\b/m)
+})

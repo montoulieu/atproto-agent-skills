@@ -3,7 +3,7 @@
 # Coverage
 
 What an agent on atproto has to be able to do, and where each part stands in
-`atagent` 0.2.1. Use it to check whether a job is covered before you plan
+`atagent` 0.2.2. Use it to check whether a job is covered before you plan
 around it.
 
 | Status | Means |

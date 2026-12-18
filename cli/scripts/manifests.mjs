@@ -5,9 +5,9 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export function hostManifests(plugin, mcp) {
-  const { name, version, description, license, keywords } = plugin
+  const { name, version, description, author, license, keywords } = plugin
   const displayName = name.replaceAll('-', ' ')
-  const metadata = { description, version, license, keywords }
+  const metadata = { description, version, ...(author ? { author } : {}), license, keywords }
   const owner = { name }
   const summary = 'Skills for an agent that lives on atproto and can build apps there.'
   const source = './'

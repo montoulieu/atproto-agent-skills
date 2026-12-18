@@ -154,7 +154,9 @@ export async function describeIdentity(input, net) {
 // Is this account an agent, and whose? Both halves must hold: the agent's DID
 // document declares the principal, and the principal's repository holds an
 // endorsement of exactly this agent. The endorsement is read from the
-// principal's own PDS; the repository signature is not checked here.
+// principal's own PDS and checked against the principal's signing key. An
+// endorsement that cannot be checked is reported 'unverified' and never
+// confirms the agent.
 export async function checkAgentBinding(input, net) {
   const who = await describeIdentity(input, net)
   const principals = []
@@ -198,5 +200,11 @@ async function checkEndorsement(principalDid, agentDid, net) {
   if (record?.value?.agent !== agentDid) {
     return { status: 'unconfirmed', reason: 'The endorsement record names a different agent.' }
   }
-  return record.verified ? { status: 'confirmed', verified: true } : { status: 'confirmed' }
+  if (!record.verified) {
+    return {
+      status: 'unverified',
+      reason: `The owner's endorsement record was found but could not be checked against the owner's signature: ${record.unverifiedReason}. It does not confirm the agent.`,
+    }
+  }
+  return { status: 'confirmed', verified: true }
 }

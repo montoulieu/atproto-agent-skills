@@ -43,7 +43,7 @@ Every command, with the help page the tool prints for it. The tool's own `atagen
 `atagent help`
 
 ```text
-atagent 0.2.1: act on atproto from the command line.
+atagent 0.2.2: act on atproto from the command line.
 
 Results are JSON on stdout. Errors are one JSON line on stderr:
 { "error": CODE, "message": ..., "hint": what to do next }.
@@ -191,6 +191,8 @@ are needed. Prints:
                  confirmed    both halves are present
                  unconfirmed  the agent claims the owner; the owner has not
                               endorsed it. Treat as not linked.
+                 unverified   the owner's record was found but its server
+                              gave no signed proof. Treat as not linked.
                  unknown      the owner's server could not be reached. This is
                               not a "no"; try again later.
 
@@ -265,6 +267,11 @@ Read one record: { uri, cid, value }. The address is
 at://<did or handle>/<collection>/<record key>. The cid changes whenever the
 record changes.
 
+A public record is checked against the account's signature and comes back
+with "verified": true. When no signed proof can be had it comes back with
+"verified": false, an "unverifiedReason" and a note: treat it as the
+server's word only. A proof that fails is refused (RecordUnverified).
+
 A record in a Space has the address
 at:space/<owner DID>/<type>/<key>/<author DID>/<collection>/<record key>
 and needs a sign-in (atagent help space). Another member's record is checked
@@ -291,20 +298,23 @@ that type cannot be checked unless you have the schema as a file (--schema).
 `atagent help validate`
 
 ```text
-atagent validate <collection> <file|-> [--schema FILE ...]
+atagent validate <collection> <file|-> [--schema FILE ...] [--as-dated]
 
 Check a record against its schema without writing anything. The record is JSON
-in a file, or "-" for standard input. Prints { valid, error?, resolved }.
-Exits 0 if valid, 1 if not. "undeclared" lists fields the schema does not
-define: they pass, unchecked, and an app that goes by the schema ignores
-them, so a misspelt field name shows up here and nowhere else.
+in a file, or "-" for standard input. Prints { valid, error?, errors?,
+resolved }. Exits 0 if valid, 1 if not. When several fields fail, "errors"
+lists all of them. "undeclared" lists fields the schema does not define: they
+pass, unchecked, and an app that goes by the schema ignores them, so a misspelt
+field name shows up here and nowhere else.
 
 Beyond the schema, a mention, link or tag in rich text must sit on the words
 it marks. Positions are counted in UTF-8 bytes, so text with accents or
-emoji shifts them; the error says what each range really covers.
+emoji shifts them; the error says what each range really covers. A createdAt
+more than ten minutes from the clock also fails, matching "atagent create".
 
 --schema FILE   use a schema from a file (repeat for each one). Needed for
                 types with no published schema, and for the types they refer to.
+--as-dated      keep a createdAt that is far from the clock (such as an import).
 ```
 
 ## find
@@ -455,8 +465,8 @@ sign-in, a private setting):
   The call itself is then: atagent call query METHOD --proxy DID#ID
   --blob TYPE         upload files of that kind: image/*, image/png, video/mp4
 
---scope takes a whole permission string instead of the flags. It is checked
-before anyone is asked to approve it:
+--scope takes a whole permission string instead of the flags ("atproto" is
+added first if omitted). It is checked before anyone is asked to approve it:
   InvalidScope   not a permission the protocol defines, or malformed.
   AccountLevel   "account:" and "identity:" reach the account itself (email,
                  handle, keys). This tool never asks for them.
@@ -477,6 +487,7 @@ atagent login <handle|did> [--create NSID] [--update NSID] [--delete NSID]
               [--timeout SECONDS]
 atagent login <handle|did> --space <space|type> [--read | --read-own]
               [--write NSID ...] [--manage create|update|delete ...]
+              [--authority DID] [--key KEY]
 
 Sign in as a person's account. The person approves in their browser, on their
 own server's page; no password or token passes through you. The command prints
@@ -492,12 +503,24 @@ the end the approval page sends the browser back to http://127.0.0.1:<port>,
 which only this computer can open, so the address does not work from a phone
 or another computer.
 
+Over SSH or in a container: set ATAGENT_CALLBACK_PORT to a free port from
+1024 to 65535 (8765, say) where the tool runs, and pass --no-open. The person
+forwards that port from their own computer first:
+  ssh -L 8765:127.0.0.1:8765 <host>
+then opens the printed address in their own browser. The listener stays on
+127.0.0.1. A port already in use fails with CallbackPortBusy.
+
   --create/--update/--delete/--write NSID   what to ask for, per collection
   --space ...      ask for private data in a Space instead; the flags above
                    then apply to records in it (see atagent help scope).
                    The approval page shows the Space type's title and the
                    owner's handle, not the Space's key, so tell the person
                    which Space it is for.
+  --authority DID  with --space <type>: Spaces this account owns, or "*"
+                   for any owner. A Space address already names its owner.
+  --key KEY        with --space <type>: only the one Space with this key,
+                   such as groceries. With --manage create, the person can
+                   then make it: atagent space create <type> --key KEY
   --rpc METHOD --aud DID#ID   call one method of an app's own API as the
                    person (see atagent help scope and atagent help call)
   --blob TYPE      upload files of that kind (image/*, video/mp4)
@@ -517,7 +540,7 @@ Prints the account and the scope that was granted. A sign-in lasts about
 two weeks, then the person has to approve again (SignInExpired).
 
 Errors: SignInDenied (the person refused; do not retry without asking them),
-SignInTimedOut, WrongAccount.
+SignInTimedOut, WrongAccount, CallbackPortBusy.
 ```
 
 ## status
@@ -530,6 +553,10 @@ atagent status
 Who is signed in. For each account: name, handle, did, scope (what it may do),
 usable, and when the current token expires (it renews by itself). usable:false
 means the person must approve again; the hint has the command.
+
+A server may write the granted permission differently from what was asked,
+or grant less. Then "requestedScope" and a "scopeNote" are printed too (after
+"atagent login" as well): go by "scope", which is what was granted.
 ```
 
 ## logout
@@ -814,6 +841,9 @@ It also refuses an entry marked outcome "unknown" (OutcomeUnknown: nobody
 knows whether that write happened, so look at the record), and one that does
 not say which version was written (CannotUndo).
 
+Putting an old value back is not checked against the schema again, since
+it passed when it was first written: the result says so in "validationNote".
+
 Undoing a change or a delete puts the old value back, and the log keeps old
 values for 14 days. After that, or once "atagent log forget" has dropped
 it, the undo is refused (UndoExpired) and nothing is sent. Look at the
@@ -962,7 +992,8 @@ A ScopeMissing error's hint has the exact command to ask the person for.
 
 space ls prints { spaces: [{ space, type, owner, key, own, from }] }.
 "from": "sign-in" means the sign-in names that Space; no server confirmed it
-exists. A sign-in for one Space cannot list any others.
+exists. A sign-in for one Space cannot list any others. A "note" says when
+the sign-in covers only the person's own Spaces, so others' are not listed.
 
 space show prints
   youAre       owner, member, or unknown (the sign-in cannot tell)

@@ -2,7 +2,7 @@
 
 # Roadmap
 
-See [Coverage](coverage.md) for what ships in 0.2.1. These are remaining
+See [Coverage](coverage.md) for what ships in 0.2.2. These are remaining
 questions and candidates for future work.
 
 ## Building apps
@@ -16,7 +16,10 @@ Two proposed follow-ups are `atproto-agent-identity-ui` for attribution and
 
 - Decide how an agent gets its own account and how a shared Space identifies
   which changes an agent made.
-- Verify public record proofs and check whether references remain current.
+- Extend signature checks to bulk listings and streams. `atagent get`,
+  `agent`, `export` and `labels` verify signatures; `ls` listings and
+  Jetstream events from `watch` are still unverified. Check whether
+  references remain current.
 - Evaluate persistent indexing beyond bounded watches. Address recovery from
   stream gaps and deletion propagation before running an unattended service.
 - Explore Space files, private mirrors and app-managed membership. Define

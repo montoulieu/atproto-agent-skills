@@ -52,8 +52,9 @@ table, to `atagent help <command>`, and to `atagent help limits`.
 [skills/atproto-session/SKILL.md](../../skills/atproto-session/SKILL.md)
 
 **Applies when** a task needs the person's account and nobody is signed in,
-when choosing what permission to ask for, or when asked who is signed in,
-to switch accounts, or to sign out.
+when the person's browser is on another machine than the tool (SSH, a
+container), when choosing what permission to ask for, or when asked who is
+signed in, to switch accounts, or to sign out.
 
 - Work out the least permission (`--create`, `--update`, `--delete`;
   `atagent scope` to preview), start `login` in the background, tell the

@@ -28,7 +28,7 @@ See [conversation trials](development/trials.md#optional-onboarding) for how age
 | Host | Checked | Known caveats |
 | --- | --- | --- |
 | OpenCode 2.2.7 | Project plugin in a checkout with spaces in its path, plus an unpacked package in a separate project; skills registered and MCP connected. | A first listing can return before startup finishes. |
-| Claude Code | Local marketplace install, enabled plugin, MCP connected. | Validator flags missing author metadata and ignores root `CLAUDE.md` as plugin context. |
+| Claude Code | Local marketplace install, enabled plugin, MCP connected. | Validator notes that root `CLAUDE.md` is not loaded as plugin context. |
 | Codex CLI | Local marketplace install, skill cache populated, MCP command resolved to installed bundle. | Desktop discovery and interactive tool calls in Codex still need separate checks. |
 | Gemini CLI | Extension validation. | Live interactive session untested. |
 | Antigravity | Validator found skills and the MCP server. | Root `AGENTS.md` and `GEMINI.md` are ignored; keep tool names within 31 characters after the host prefix. |

@@ -29,7 +29,7 @@ node cli/dist/atagent.mjs --version
 node cli/dist/atagent.mjs skills list
 ```
 
-Expect `0.2.1` and 22 skills. Use Git with symlinks enabled for checkout
+Expect `0.2.2` and 22 skills. Use Git with symlinks enabled for checkout
 discovery. ZIP downloads and some Windows checkouts store the link as
 text. The plugin and CLI still use `skills/` directly. Leave out local
 test state and development dependencies when copying into a plugin cache.
@@ -47,7 +47,7 @@ For use in other projects, choose **one** of these options.
 - Install the tagged version globally using OpenCode's GitHub support.
 
   ```bash
-  opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.1'
+  opencode plugin add 'github:montoulieu/atproto-agent-skills#v0.2.2'
   ```
 
 - Or add an absolute path to the checkout directory to the existing
@@ -94,8 +94,8 @@ installed bundle. Cached installs can differ from your working tree.
 ## Zed
 
 Use a checkout of [main](https://github.com/montoulieu/atproto-agent-skills/tree/main)
-for the [Zed extension](../zed/extension.toml). It was added after the
-v0.2.1 tag. Choose one server setup below. Both require Node 24 or newer
+for the [Zed extension](../zed/extension.toml), or the v0.2.2 tag or
+later. Choose one server setup below. Both require Node 24 or newer
 and use the same local account state as the CLI.
 
 **Install the dev extension**

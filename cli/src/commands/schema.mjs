@@ -140,6 +140,9 @@ function checkFlags(sub, flags) {
 
 // --- new -------------------------------------------------------------------
 
+// Where "schema new" writes when --out does not say.
+const defaultOut = (nsid) => join('lexicons', ...nsid.split('.')) + '.json'
+
 async function newSchema([nsid], flags, ctx) {
   if (!nsid) throw new UsageError(USAGE)
   const kinds = KINDS.filter((k) => flags[k] !== undefined && flags[k] !== false)
@@ -170,7 +173,7 @@ async function newSchema([nsid], flags, ctx) {
   }
   const key = kind === 'record' ? (flags.key ?? 'tid') : kind === 'space' ? (flags.key ?? 'any') : undefined
   const doc = starterSchema({ nsid, kind, key, collections })
-  const out = flags.out ?? join('lexicons', ...nsid.split('.')) + '.json'
+  const out = flags.out ?? defaultOut(nsid)
   await mkdir(dirname(out), { recursive: true })
   try {
     await writeFile(out, JSON.stringify(doc, null, 2) + '\n', { flag: 'wx' })
@@ -421,6 +424,15 @@ export const command = {
     against: { type: 'string' },
   },
   maxArgs: { new: 1, check: Infinity, diff: 1, dns: 1, publish: 1 },
+  // Every local file a call reads or writes, for the MCP file sandbox: all
+  // the files check, diff and publish are given, --against, and the file new
+  // writes (its default when there is no --out).
+  files([sub, ...rest], flags) {
+    const given = (value) => (value === undefined || value === null ? [] : [String(value)])
+    if (sub === 'new') return flags.out !== undefined && flags.out !== null ? [String(flags.out)] : rest.slice(0, 1).map(defaultOut)
+    if (sub === 'dns') return []
+    return [...rest, ...given(flags.against)]
+  },
   dryRun: true,
   errors: {
     SchemaNameStyle: '"schema new": the name breaks the Lexicon style guide. Nothing was written. The hint has the fix.',

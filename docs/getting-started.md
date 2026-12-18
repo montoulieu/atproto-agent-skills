@@ -19,7 +19,7 @@ handles, DIDs, records, collections and Lexicons in one page.
 
 ## Install
 
-From the repository root, check the bundled tool. It prints `0.2.1`.
+From the repository root, check the bundled tool. It prints `0.2.2`.
 
 ```bash
 node cli/dist/atagent.mjs --version
@@ -124,7 +124,9 @@ that address and lists what is asked for. Approve, and the command prints the
 account and the permission (scope) it was granted. It waits 5 minutes unless
 you pass `--timeout`. If you prefer to open the browser yourself, add
 `--no-open` and paste the printed address into a browser on the same machine
-(the OAuth callback returns to `127.0.0.1`).
+(the OAuth callback returns to `127.0.0.1`). Working over SSH or in a
+container? Set `ATAGENT_CALLBACK_PORT` and forward that port first
+([Sign-in and permissions](concepts/sign-in-and-permissions.md#over-ssh-or-in-a-container)).
 
 ```bash
 atagent status

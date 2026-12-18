@@ -38,16 +38,77 @@ function oauthClient({ store, clientId, env }) {
   })
 }
 
-function openInBrowser(url) {
-  const [cmd, args] =
-    process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
-    : ['xdg-open', [url]]
+// How to open `url` in the person's browser on `platform`, or null when it is
+// not an http(s) address. The authorize address comes from the account's
+// server, so it never goes through a shell: cmd.exe would read "&" in it as
+// the end of one command and the start of another. On Windows, rundll32 hands
+// the address to ShellExecute's protocol handler and parses nothing itself;
+// with windowsVerbatimArguments Node adds no quotes either. The address is
+// re-serialised by URL, which percent-encodes spaces and quotes, so it is
+// always one argument. (explorer.exe also avoids a shell, but treats some
+// addresses as folder paths and opens Documents instead.)
+export function browserCommand(url, platform = process.platform) {
+  let href
   try {
-    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    href = parsed.href
+  } catch {
+    return null
+  }
+  if (/[\s"]/.test(href)) return null
+  const options = { stdio: 'ignore', detached: true, shell: false }
+  if (platform === 'darwin') return { cmd: 'open', args: [href], options }
+  if (platform === 'win32') {
+    return { cmd: 'rundll32', args: ['url.dll,FileProtocolHandler', href], options: { ...options, windowsVerbatimArguments: true } }
+  }
+  return { cmd: 'xdg-open', args: [href], options }
+}
+
+function openInBrowser(url) {
+  const launch = browserCommand(url)
+  if (!launch) return
+  try {
+    spawn(launch.cmd, launch.args, launch.options).on('error', () => {}).unref()
   } catch {
     // The address has been printed; the person can open it by hand.
   }
+}
+
+// The port the sign-in callback listens on. 0 (the default) lets the system
+// pick one. ATAGENT_CALLBACK_PORT fixes it, so a person signing in on a
+// remote machine can forward that port from their own computer in advance.
+export function callbackPort(env = {}) {
+  const raw = String(env.ATAGENT_CALLBACK_PORT ?? '').trim()
+  if (raw === '') return 0
+  const port = /^\d{1,5}$/.test(raw) ? Number(raw) : NaN
+  if (!(port >= 1024 && port <= 65535)) {
+    throw new AtagentError(
+      'Usage',
+      `ATAGENT_CALLBACK_PORT is not a usable port: "${env.ATAGENT_CALLBACK_PORT}"`,
+      'Set it to a whole number from 1024 to 65535, such as 8765, or unset it to let the system pick a port.',
+    )
+  }
+  return port
+}
+
+// Listen for the browser coming back, on this computer only.
+export async function openCallbackServer(port = 0) {
+  const server = createServer()
+  try {
+    await new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', resolve))
+  } catch (err) {
+    server.close()
+    if (port && (err?.code === 'EADDRINUSE' || err?.code === 'EACCES')) {
+      throw new AtagentError(
+        'CallbackPortBusy',
+        `Cannot listen for the sign-in on 127.0.0.1:${port} (ATAGENT_CALLBACK_PORT): ${err.code === 'EADDRINUSE' ? 'another program is using that port' : 'not allowed'}.`,
+        'Stop whatever uses the port (an earlier login still waiting, or an old ssh -L forward on this machine), or set ATAGENT_CALLBACK_PORT to another free port and forward that one instead.',
+      )
+    }
+    throw err
+  }
+  return server
 }
 
 const PAGE = (title, body) =>
@@ -77,18 +138,18 @@ function waitForCallback(server, timeoutMs) {
 // Sign in as `input` (a handle or DID) asking for exactly `scope`.
 // `notify` receives the address the person must open.
 export async function login({ input, scope: requested, only = false, name, open = true, timeoutMs = 300_000 }, { store, net, env, notify }) {
-  const who = await describeIdentity(input, net)
-  checkAccountName(store, who.did, name)
-
-  // A new sign-in replaces the old grant. Unless told otherwise, ask again for
-  // what this account already granted, so asking for one more thing never
-  // silently drops the rest.
-  const previous = store.read('accounts', who.did)
-  const scope = only ? requested : mergeScopes(previous?.scope, requested)
-
-  const server = createServer()
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+  // Local checks first: a bad or busy port fails before anything is sent.
+  const server = await openCallbackServer(callbackPort(env))
   try {
+    const who = await describeIdentity(input, net)
+    checkAccountName(store, who.did, name)
+
+    // A new sign-in replaces the old grant. Unless told otherwise, ask again for
+    // what this account already granted, so asking for one more thing never
+    // silently drops the rest.
+    const previous = store.read('accounts', who.did)
+    const scope = only ? requested : mergeScopes(previous?.scope, requested)
+
     const redirectUri = `http://127.0.0.1:${server.address().port}/callback`
     const metadata = buildAtprotoLoopbackClientMetadata({ scope, redirect_uris: [redirectUri] })
     const client = oauthClient({ store, clientId: metadata.client_id, env })
@@ -185,6 +246,17 @@ export async function openSession(account, { store, env }) {
     session = await client.restore(account.did)
     info = await session.getTokenInfo()
   } catch (err) {
+    // A keychain that is locked or did not answer is not an expired sign-in:
+    // the grant is still there, and signing in again would not be needed.
+    for (let e = err, depth = 0; e && depth < 5; e = e.cause, depth++) {
+      if (e.code === 'KeychainUnavailable') {
+        throw new AtagentError(
+          'KeychainUnavailable',
+          `The sign-in for ${account.handle ?? account.did} could not be read: ${e.message}`,
+          'Unlock the OS keychain (or answer its unlock prompt) and run the command again. The sign-in itself has not expired. If the keychain entry is gone for good, sign in again.',
+        )
+      }
+    }
     throw new AtagentError(
       'SignInExpired',
       `The sign-in for ${account.handle ?? account.did} is no longer usable: ${err.message}`,
