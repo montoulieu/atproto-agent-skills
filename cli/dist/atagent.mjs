@@ -39277,7 +39277,17 @@ async function openSpace({ space: space2, session, net, suggestMine = true }) {
   requireRead(session, where, "read", { suggestMine });
   const { owner, keypair, credential } = await acquireSpaceCredential(where, session, net);
   const ctx = createSpaceContext({ where, owner, keypair, credential, net });
-  return buildSpaceReader({ where, owner, ctx });
+  const reader = buildSpaceReader({ where, owner, ctx });
+  reader.credentialExpiresAt = credentialExpiry(credential);
+  return reader;
+}
+function credentialExpiry(credential) {
+  try {
+    const { exp } = JSON.parse(Buffer.from(String(credential).split(".")[1], "base64url").toString("utf8"));
+    return Number.isFinite(exp) ? exp * 1e3 : null;
+  } catch {
+    return null;
+  }
 }
 var formatVerifiedRecords;
 var init_open = __esm({
@@ -46951,6 +46961,26 @@ var init_network = __esm({
 });
 
 // src/commands/watch/space.mjs
+function refreshAt(reader, openedAt) {
+  const exp = reader.credentialExpiresAt;
+  if (!Number.isFinite(exp) || exp <= openedAt) return openedAt + FALLBACK_REFRESH_MS;
+  return exp - Math.min(REFRESH_MARGIN_MS, (exp - openedAt) / 5);
+}
+async function reopen(state) {
+  const { where, session, ctx, nowMs } = state;
+  state.reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false });
+  state.openedAt = nowMs();
+  state.refreshAt = refreshAt(state.reader, state.openedAt);
+}
+async function withFreshCredential(state, read2) {
+  try {
+    return await read2();
+  } catch (err) {
+    if (!isXrpc(err, "JwtExpired")) throw err;
+    await reopen(state);
+    return read2();
+  }
+}
 function spaceLine(where, did2, change, time4) {
   const operation = change.cid ? change.prev ? "update" : "create" : "delete";
   const out = { space: where.space, time: time4, did: did2, kind: "commit", operation, collection: change.collection, rkey: change.rkey, uri: formatSpaceUri({ ...where, author: did2, collection: change.collection, rkey: change.rkey }) };
@@ -47003,14 +47033,11 @@ async function readWriterChanges(reader, did2, head, quiet, note) {
   }
 }
 async function pollSpace(state, quiet) {
-  const { where, session, heads, max, nowMs, note, ctx } = state;
-  if (nowMs() - state.openedAt > CREDENTIAL_REFRESH_MS) {
-    state.reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false });
-    state.openedAt = nowMs();
-  }
+  const { where, heads, max, nowMs, note, ctx } = state;
+  if (nowMs() >= state.refreshAt) await reopen(state);
   let states;
   try {
-    states = await state.reader.writerStates();
+    states = await withFreshCredential(state, () => state.reader.writerStates());
   } catch (err) {
     note(`could not ask ${where.space} who changed something: ${err.message}`);
     return;
@@ -47035,7 +47062,7 @@ async function pollSpace(state, quiet) {
     let changes;
     try {
       ;
-      ({ next, changes } = await readWriterChanges(state.reader, writer.did, head, quiet, note));
+      ({ next, changes } = await withFreshCredential(state, () => readWriterChanges(state.reader, writer.did, head, quiet, note)));
     } catch (err) {
       note(`could not read what ${writer.did} changed: ${err.message}`);
       continue;
@@ -47058,6 +47085,7 @@ async function watchSpace(address, flags, ctx) {
     session,
     reader: await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false }),
     openedAt: nowMs(),
+    refreshAt: 0,
     heads: new Map(Object.entries(saved?.position.writers ?? {})),
     count: 0,
     max,
@@ -47066,6 +47094,7 @@ async function watchSpace(address, flags, ctx) {
 `),
     ctx
   };
+  state.refreshAt = refreshAt(state.reader, state.openedAt);
   const deadline = nowMs() + forMs;
   await pollSpace(state, !saved);
   let reason = "time";
@@ -47086,15 +47115,17 @@ async function watchSpace(address, flags, ctx) {
 `);
   return 0;
 }
-var MIN_EVERY_MS, CREDENTIAL_REFRESH_MS;
+var MIN_EVERY_MS, REFRESH_MARGIN_MS, FALLBACK_REFRESH_MS;
 var init_space4 = __esm({
   "src/commands/watch/space.mjs"() {
     init_aturi();
     init_spaces();
+    init_policy();
     init_help8();
     init_cursors();
     MIN_EVERY_MS = 2e3;
-    CREDENTIAL_REFRESH_MS = 50 * 6e4;
+    REFRESH_MARGIN_MS = 6e4;
+    FALLBACK_REFRESH_MS = 5 * 6e4;
   }
 });
 

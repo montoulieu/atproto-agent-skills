@@ -187,5 +187,24 @@ export async function openSpace({ space, session, net, suggestMine = true }) {
   requireRead(session, where, 'read', { suggestMine })
   const { owner, keypair, credential } = await acquireSpaceCredential(where, session, net)
   const ctx = createSpaceContext({ where, owner, keypair, credential, net })
-  return buildSpaceReader({ where, owner, ctx })
+  const reader = buildSpaceReader({ where, owner, ctx })
+  reader.credentialExpiresAt = credentialExpiry(credential)
+  return reader
+}
+
+/**
+ * When a Space credential runs out, in milliseconds, read from its `exp`.
+ * Only a hint for fetching a new one in time: the owner's server is what
+ * checks it. `null` when the credential does not say.
+ *
+ * @param {string} credential - Space credential JWT.
+ * @returns {number | null}
+ */
+export function credentialExpiry(credential) {
+  try {
+    const { exp } = JSON.parse(Buffer.from(String(credential).split('.')[1], 'base64url').toString('utf8'))
+    return Number.isFinite(exp) ? exp * 1000 : null
+  } catch {
+    return null
+  }
 }
