@@ -3,12 +3,42 @@
 
 import { isSpaceUri, parseSpaceUri, formatSpaceUri } from '../../aturi.mjs'
 import { openSpace } from '../../spaces.mjs'
+import { isXrpc } from '../../spaces/policy.mjs'
 import { USAGE } from './help.mjs'
 import { span, bounds, savedPosition, line } from './cursors.mjs'
 
 const MIN_EVERY_MS = 2_000
-// A Space credential lasts an hour; a fresh one is fetched well before.
-const CREDENTIAL_REFRESH_MS = 50 * 60_000
+// A Space credential says when it runs out (ten minutes by default, an hour at
+// most). A fresh one is fetched a little before that; one that does not say is
+// replaced every few minutes.
+const REFRESH_MARGIN_MS = 60_000
+const FALLBACK_REFRESH_MS = 5 * 60_000
+
+/** When to fetch a fresh credential for a reader opened at `openedAt`. */
+export function refreshAt(reader, openedAt) {
+  const exp = reader.credentialExpiresAt
+  if (!Number.isFinite(exp) || exp <= openedAt) return openedAt + FALLBACK_REFRESH_MS
+  return exp - Math.min(REFRESH_MARGIN_MS, (exp - openedAt) / 5)
+}
+
+async function reopen(state) {
+  const { where, session, ctx, nowMs } = state
+  state.reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
+  state.openedAt = nowMs()
+  state.refreshAt = refreshAt(state.reader, state.openedAt)
+}
+
+// A credential that ran out anyway (a clock out of step, a server with its own
+// idea of the lifetime) is replaced once, and the look made again.
+async function withFreshCredential(state, read) {
+  try {
+    return await read()
+  } catch (err) {
+    if (!isXrpc(err, 'JwtExpired')) throw err
+    await reopen(state)
+    return read()
+  }
+}
 
 /** Format a verified Space record change into a stdout event object. */
 function spaceLine(where, did, change, time) {
@@ -67,14 +97,11 @@ async function readWriterChanges(reader, did, head, quiet, note) {
 // One look: which members changed something, and what. `quiet` only notes
 // where everyone is (the first look of a fresh watch).
 async function pollSpace(state, quiet) {
-  const { where, session, heads, max, nowMs, note, ctx } = state
-  if (nowMs() - state.openedAt > CREDENTIAL_REFRESH_MS) {
-    state.reader = await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false })
-    state.openedAt = nowMs()
-  }
+  const { where, heads, max, nowMs, note, ctx } = state
+  if (nowMs() >= state.refreshAt) await reopen(state)
   let states
   try {
-    states = await state.reader.writerStates()
+    states = await withFreshCredential(state, () => state.reader.writerStates())
   } catch (err) {
     note(`could not ask ${where.space} who changed something: ${err.message}`)
     return
@@ -100,7 +127,7 @@ async function pollSpace(state, quiet) {
     let next
     let changes
     try {
-      ;({ next, changes } = await readWriterChanges(state.reader, writer.did, head, quiet, note))
+      ;({ next, changes } = await withFreshCredential(state, () => readWriterChanges(state.reader, writer.did, head, quiet, note)))
     } catch (err) {
       note(`could not read what ${writer.did} changed: ${err.message}`)
       continue
@@ -128,6 +155,7 @@ export async function watchSpace(address, flags, ctx) {
     session,
     reader: await openSpace({ space: where.space, session, net: ctx.net, suggestMine: false }),
     openedAt: nowMs(),
+    refreshAt: 0,
     heads: new Map(Object.entries(saved?.position.writers ?? {})),
     count: 0,
     max,
@@ -136,6 +164,7 @@ export async function watchSpace(address, flags, ctx) {
     ctx,
   }
 
+  state.refreshAt = refreshAt(state.reader, state.openedAt)
   const deadline = nowMs() + forMs
   await pollSpace(state, !saved)
   let reason = 'time'
